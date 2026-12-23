@@ -391,7 +391,7 @@ export default function install(game) {
         c.globalAlpha = 1;
       }
     };
-    const paintLayer = (list, nAcc) => bakeBox(box, (c) => {
+    const paintLayer = (list, nAcc) => bakeBox(list === backK && kind === 'birch' ? box : boundsOf(list, 5), (c) => {
       if (kind === 'birch' && list === backK) {
         c.strokeStyle = '#efe9dc'; c.lineWidth = 1.4;
         for (let i = 0; i < 4; i++) {
@@ -495,6 +495,14 @@ export default function install(game) {
       hg.addColorStop(0, 'rgba(16,30,50,0)'); hg.addColorStop(1, 'rgba(16,30,50,0.3)');
       c.fillStyle = hg; c.fillRect(tr.ax - tr.W - 3, tr.hy - 2, tr.W * 2 + 6, 9);
       c.restore();
+      // sunlit tips on the left half of the hem
+      c.strokeStyle = T.h; c.lineWidth = 0.7;
+      let prevx = tr.ax + tr.W, prevy = tr.hy;
+      for (const p of tr.pts) {
+        if (p.tx < tr.ax - tr.W * 0.1) { c.globalAlpha = 0.55; c.beginPath(); c.moveTo(prevx - 0.6, prevy - 1.2); c.quadraticCurveTo(p.tx - 0.4, p.ty - 2.2, p.vx, p.vy - 1.4); c.stroke(); }
+        prevx = p.vx; prevy = p.vy;
+      }
+      c.globalAlpha = 1;
       if (i % 2 === 1 && rnd() < 0.8) {
         const p = tr.pts[1 + ((rnd() * (tr.pts.length - 2)) | 0)];
         c.fillStyle = '#4a2c18'; ell(c, p.tx, p.ty - 1, 1.6, 2.3); c.fill();
@@ -676,7 +684,7 @@ export default function install(game) {
       }
     }
     const fs = strands.filter((s) => s.front), bs = strands.filter((s) => !s.front);
-    const sbox = { x0: -RX * 1.3, y0: cy - 6, x1: RX * 1.3, y1: 4 };
+    const sbox = { x0: -RX * 1.3, y0: cy - RY * 0.6 - 9, x1: RX * 1.3, y1: 4 };
     const frontS = bake(sbox.x0, sbox.y0, sbox.x1 - sbox.x0, sbox.y1 - sbox.y0, (c) => { paintStrands(c, fs, base, false); volume(c, sbox.x0, sbox.y0, sbox.x1, sbox.y1, 0.05, 0.22); });
     const backS = bake(sbox.x0, sbox.y0, sbox.x1 - sbox.x0, sbox.y1 - sbox.y0, (c) => { paintStrands(c, bs, tones(hue + 8, sat * 0.9, lig * 0.78), true); });
     const barkT = tones(24, 24, 34, true);
@@ -712,17 +720,19 @@ export default function install(game) {
     if (part === 'shadow') { put(ctx, T.shadow, x, y, s); ctx.restore(); return; }
     if (part !== 'top') {
       if (o.shadow !== false) put(ctx, T.shadow, x, y, s);
-      if (T.under) putShear(ctx, T.under, x, y, s, T.upy, -wind(t - 0.6, ph) * T.uamp);
+      if (T.under) put(ctx, T.under, x + wind(t - 0.6, ph) * T.uamp * 22 * s, y, s);
       put(ctx, T.trunk, x, y, s);
     }
     if (part !== 'trunk') {
       const w1 = wind(t, ph), w2 = wind(t - 0.3, ph + 0.4);
       if (T.rot) { putRot(ctx, T.back, x, y, s, T.px, T.py, w1 * T.amp * 0.7); putRot(ctx, T.front, x, y, s, T.px, T.py, w2 * T.amp); }
       else {
-        putShear(ctx, T.back, x, y, s, T.py, w1 * T.amp * 0.85);
-        if (T.front) putShear(ctx, T.front, x, y, s, T.py, w2 * T.amp);
+        // canopies sway by a sub-pixel slide (axis-aligned blits stay on the fast path); layers lag each other
+        const H = (T.py - T.back.y0) * 0.55 * s;
+        put(ctx, T.back, x - w1 * T.amp * 0.85 * H, y, s);
+        if (T.front) put(ctx, T.front, x - w2 * T.amp * H, y, s);
       }
-      if (T.strands) putShear(ctx, T.strands, x, y, s, T.spy, -wind(t - 0.7, ph) * T.samp);
+      if (T.strands) put(ctx, T.strands, x - wind(t - 0.7, ph) * T.samp * 30 * s, y, s);
     }
     ctx.restore();
   }
@@ -924,6 +934,7 @@ export default function install(game) {
     const rnd = mkRng(41000 + b * 1301 + n * 17 + kind.charCodeAt(0) * 7 + kind.length);
     const rx = 4 + n * 1.7, ry = 2.2 + n * 0.55;
     const fl = [];
+    let maxH = 0;
     for (let i = 0; i < n; i++) {
       const sp = kind === 'mixed' ? MIX[(rnd() * MIX.length) | 0] : kind;
       const F = FLOWERS[sp];
@@ -931,10 +942,11 @@ export default function install(game) {
       const bx = Math.cos(a) * rx * d, by = Math.sin(a) * ry * d;
       const col = kind === 'mixed' ? F.cols[(rnd() * F.cols.length) | 0] : F.cols[(b + (rnd() < 0.2 ? 1 : 0)) % F.cols.length];
       const hgt = F.h[0] + rnd() * (F.h[1] - F.h[0]);
+      maxH = Math.max(maxH, hgt - by);
       fl.push({ sp, F, bx, by, hx: bx + (bx / (rx || 1)) * 2.5 + (rnd() - 0.5) * 2, hy: by - hgt, T: tones(col[0], col[1], col[2], col[0] < 70 || col[0] > 290) });
     }
     fl.sort((p, q) => p.by - q.by);
-    const box = { x0: -rx - 9, y0: -ry - 32, x1: rx + 11, y1: ry + 5 };
+    const box = { x0: -rx - 9, y0: -maxH - 9, x1: rx + 11, y1: ry + 5 };
     const base = bake(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0, (c) => {
       paintShadow(c, 2, ry * 0.4 + 1, rx + 4, ry + 1.5, 0.2);
       for (const f of fl) {
@@ -995,14 +1007,14 @@ export default function install(game) {
       blades.push({ x, y: (rnd() - 0.5) * 2.2, h: 11 + rnd() * 11 - Math.abs(x) * 0.35, lean: x * 0.35 + (rnd() - 0.5) * 5, w: 1.7 + rnd() * 0.9, front, tone: rnd() });
     }
     blades.sort((p, q) => (p.front === q.front ? p.y - q.y : p.front ? 1 : -1));
-    const box = { x0: -W - 12, y0: -30, x1: W + 12, y1: 4 };
+    const box = { x0: -W - 8, y0: -29, x1: W + 9, y1: 4 };
     const seeds = b % 3 === 0;
     const paint = (c, list, front) => {
       for (const bl of list) {
         const x = bl.x, y = bl.y, h = bl.h, l = bl.lean, w = bl.w;
         const path = () => { c.beginPath(); c.moveTo(x - w / 2, y); c.quadraticCurveTo(x - w * 0.25 + l * 0.35, y - h * 0.55, x + l, y - h); c.quadraticCurveTo(x + w * 0.3 + l * 0.35, y - h * 0.5, x + w / 2, y); c.closePath(); };
         const T = front ? tones(96 + hueShift + bl.tone * 10, 52, 46 + bl.tone * 8) : tones(108 + hueShift + bl.tone * 8, 44, 34 + bl.tone * 6);
-        path(); c.strokeStyle = T.o; c.lineWidth = 0.9; c.stroke();
+        path(); c.strokeStyle = front ? T.o : T.d; c.lineWidth = front ? 0.75 : 0.9; c.stroke();
         const g = c.createLinearGradient(0, y, 0, y - h);
         g.addColorStop(0, T.d); g.addColorStop(0.5, T.m); g.addColorStop(1, T.l);
         c.fillStyle = g; c.fill();
@@ -1347,7 +1359,7 @@ export default function install(game) {
     const col = ROCK_T[b % ROCK_T.length], T = tones(col[0], col[1], col[2], col[0] < 90);
     const mossy = b % 2 === 0;
     return {
-      sp: bake(-30, -34, 62, 40, (c) => {
+      sp: bake(-30, -34, 62, 45, (c) => {
         if (kind === 'flat') {
           const rx = 16 + rnd() * 4, ry = 5.5 + rnd() * 1.5;
           paintShadow(c, 3, 1, rx + 3, 4, 0.3);
@@ -1790,6 +1802,7 @@ export default function install(game) {
   }
 
   const flora = {
+    _cache: store,   // baked sprites (debug / tests)
     tree, treeBounds, bush, flowers, tallGrass, mushroom, reed, lilypad, stump, log, rock, fern, vine, pumpkin, hay, crop,
     kinds: {
       tree: Object.keys(TREE_BUILD), bush: ['round', 'berry', 'flower', 'hedge'], flowers: Object.keys(FLOWERS).concat('mixed'),

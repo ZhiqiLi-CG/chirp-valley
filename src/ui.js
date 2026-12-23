@@ -117,7 +117,7 @@ box-shadow:0 2px 0 rgba(210,170,110,.3),inset 0 1px 0 #fff}
 .cv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:9px}
 .cv-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .cv-row.between{justify-content:space-between}
-.cv-tabs{display:flex;gap:4px;overflow-x:auto;padding:4px;margin:2px 0 10px;border-radius:999px;background:#f3e2bf;
+.cv-tabs{display:flex;gap:4px;overflow-x:auto;padding:4px;margin:2px 0 10px;border-radius:20px;background:#f3e2bf;
 box-shadow:inset 0 2px 4px rgba(150,105,50,.22),inset 0 -1px 0 rgba(255,255,255,.6);scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .cv-tabs::-webkit-scrollbar{display:none}
 .cv-tab{flex:none;padding:6px 13px;border-radius:999px;border:0;background:transparent;color:#8a6a4c;
@@ -379,7 +379,9 @@ font-size:30px;line-height:1;background:radial-gradient(circle at 40% 32%,#fff,#
 
 /* ---------- fx: rewards, level-up, scene card ---------- */
 .cv-fx{position:absolute;inset:0;z-index:650;pointer-events:none;overflow:hidden}
-.cv-rewards{position:absolute;left:50%;bottom:30%;transform:translateX(-50%);display:flex;flex-direction:column-reverse;align-items:center;gap:8px}
+.cv-rewards{position:absolute;left:50%;bottom:22%;transform:translateX(-50%);display:flex;flex-direction:column-reverse;align-items:center;gap:8px}
+.cv-rewards.side{left:auto;right:max(14px,env(safe-area-inset-right));bottom:118px;transform:none;align-items:flex-end;flex-direction:column}
+.cv-rewards.side .cv-reward{padding:3px 14px 3px 3px}.cv-rewards.side .cv-reward-ic{width:32px;height:32px;font-size:19px}.cv-rewards.side .cv-reward-t{font-size:13px}
 .cv-reward{display:flex;align-items:center;gap:10px;padding:5px 18px 5px 5px;border-radius:999px;background:linear-gradient(#fffef8,#fff0cf);border:2px solid #e6be74;
 box-shadow:0 3px 0 rgba(190,130,50,.45),0 10px 22px rgba(70,45,20,.22);animation:cv-reward-in .4s cubic-bezier(.2,1.5,.4,1);white-space:nowrap}
 .cv-reward.out{animation:cv-reward-out .35s ease-in forwards}
@@ -392,7 +394,7 @@ background:radial-gradient(circle at 40% 32%,#fff,#ffdf9e);box-shadow:inset 0 -3
 .cv-reward.r2{border-color:#9fd38a}.cv-reward.r3{border-color:#8cc3ea}.cv-reward.r4{border-color:#e7b84f;background:linear-gradient(#fffbea,#ffe8a8)}
 .cv-fly{position:absolute;left:0;top:0;animation:cv-fly-x .75s cubic-bezier(.45,0,.75,1) forwards}
 .cv-fly>i{display:block;font-style:normal;font-size:26px;line-height:1;animation:cv-fly-y .75s cubic-bezier(.3,-1.1,.75,.5) forwards;filter:drop-shadow(0 3px 2px rgba(0,0,0,.2))}
-.cv-lvup{position:absolute;left:50%;top:21%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;animation:cv-lvup 3.6s ease forwards}
+.cv-lvup{position:absolute;left:50%;top:25%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;animation:cv-lvup 3.6s ease forwards}
 .cv-lvup-rays{position:absolute;left:50%;top:46px;width:360px;height:360px;margin:-180px 0 0 -180px;border-radius:50%;
 background:repeating-conic-gradient(rgba(255,220,120,.6) 0 9deg,rgba(255,220,120,0) 9deg 20deg);
 -webkit-mask:radial-gradient(circle,#000 18%,transparent 68%);mask:radial-gradient(circle,#000 18%,transparent 68%);animation:cv-spin 10s linear infinite}
@@ -410,7 +412,7 @@ text-shadow:0 2px 0 rgba(120,40,20,.5);box-shadow:inset 0 2px 0 rgba(255,255,255
 .cv-lvup-sub:empty{display:none}
 .cv-lvup-star{position:absolute;width:26px;height:26px;left:50%;top:46px;margin:-13px;animation:cv-star 1.4s ease-out forwards}
 .cv-lvup-star svg{width:100%;height:100%}
-.cv-scard{position:absolute;left:50%;top:17%;transform:translateX(-50%);text-align:center;white-space:nowrap;animation:cv-scard 2.9s ease forwards}
+.cv-scard{position:absolute;left:50%;top:27%;transform:translateX(-50%);text-align:center;white-space:nowrap;animation:cv-scard 2.9s ease forwards}
 .cv-scard-orn{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:2px}
 .cv-scard-orn::before,.cv-scard-orn::after{content:"";width:70px;height:2px;border-radius:2px;background:linear-gradient(90deg,rgba(255,250,235,0),#fffaeb)}
 .cv-scard-orn::after{transform:scaleX(-1)}
@@ -544,13 +546,15 @@ transform:skewX(-20deg);animation:cv-shine 2.8s ease-in-out infinite}
  .cv-pill{font-size:13px;padding:3px 10px 3px 5px}
  .cv-hud-top{padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));gap:6px}
  .cv-hud-col{gap:6px}
- .cv-hud-player{padding:3px 11px 3px 3px;gap:8px}
+ .cv-hud-player{padding:3px 8px 3px 3px;gap:7px}
  .cv-hud-ava{width:40px;height:40px;border-width:2px}
- .cv-hud-pinfo{width:76px}
+ .cv-hud-pinfo{width:66px}
  .cv-hud-name{font-size:13px}
  .cv-hud-xpt{display:none}
  .cv-hud-scene{font-size:12px}
- .cv-hud-clock{padding:3px 9px 3px 5px}
+ .cv-hud-clock{padding:3px 8px 3px 4px;font-size:12px;gap:3px}
+ .cv-hud-clock .cv-ico{width:17px;height:17px}
+ .cv-hud-rowr{gap:5px}
  .cv-hud-btn{width:34px;height:34px}.cv-hud-btn .ic{width:20px;height:20px}
  .cv-trk{width:158px;border-radius:14px}
  .cv-trk-title{font-size:13px}
@@ -563,9 +567,12 @@ transform:skewX(-20deg);animation:cv-shine 2.8s ease-in-out infinite}
  .cv-pbtn.menu{width:60px;height:60px}.cv-pbtn.menu .ic svg{width:30px;height:30px}
  .cv-menu{bottom:calc(max(20px,calc(env(safe-area-inset-bottom) + 12px)) + 80px);right:max(8px,env(safe-area-inset-right));width:calc(100vw - 16px)}
  .cv-menu-body{padding:2px 12px 6px}
- .cv-menu-grid{gap:5px;grid-template-columns:repeat(4,minmax(0,1fr))}
- .cv-mcard{padding:7px 1px 6px;font-size:11.5px}
- .cv-mcard .ic{width:42px;height:42px;font-size:22px;border-radius:13px}
+ .cv-menu-grid{gap:4px}
+ .cv-menu-sech{margin-bottom:4px;font-size:13px}
+ .cv-mcard{padding:5px 0 4px;font-size:11px;gap:3px;border-radius:13px}
+ .cv-mcard .ic{width:38px;height:38px;font-size:20px;border-radius:12px}
+ .cv-mcard .cv-badge{right:2px}
+ .cv-menu-foot{display:none}
  .cv-layer{padding:28px 6px 6px}
  .cv-panel{border-radius:22px}
  .cv-panel-title span{font-size:15.5px;padding:7px 18px 8px}
@@ -1767,7 +1774,7 @@ export default function install(game) {
   // ======================================================================
   const rewardPend = new Map();
   function onItemAdd(d) {
-    if (!started || !d || !d.id || root.classList.contains('cv-hud-hidden')) return;
+    if (!started || !d || !d.id || root.classList.contains('cv-hud-hidden') || isOpen('backpack')) return;
     const n = Math.max(1, Math.floor(Number(d.n) || 1));
     const p = rewardPend.get(d.id);
     if (p) { p.n += n; return; }
@@ -1787,7 +1794,8 @@ export default function install(game) {
     t.append(h('small', '', opts.verb || '获得'), document.createTextNode(name));
     if (n > 1 || opts.showN) t.appendChild(h('em', '', '×' + fmt(n)));
     el.append(ic, t);
-    while (rewardBox.children.length >= 4) rewardBox.firstChild.remove();
+    rewardBox.classList.toggle('side', panels.length > 0 || !!dlg);
+    while (rewardBox.children.length >= (rewardBox.classList.contains('side') ? 3 : 4)) rewardBox.firstChild.remove();
     rewardBox.appendChild(el);
     setTimeout(() => { if (el.isConnected) flyToBag(ic, icon); }, 650);
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 360); }, 1700);
@@ -2004,13 +2012,14 @@ export default function install(game) {
   // ======================================================================
   // World map
   // ======================================================================
-  const MW = 660, MH = 430, CW = 118, CH = 54;
+  let MW = 660, MH = 430;
+  const CW = 118, CH = 54;
   let mapCache = null;
   function mapHash(s) { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0) / 4294967296; }
   function mapLayout() {
     const scenes = game.scenes || {};
     const ids = Object.keys(scenes);
-    const sig = ids.map((id) => id + ':' + (scenes[id].portals || []).map((p) => p.to).join(',')).join('|');
+    const sig = MW + 'x' + MH + '#' + ids.map((id) => id + ':' + (scenes[id].portals || []).map((p) => p.to).join(',')).join('|');
     if (mapCache && mapCache.sig === sig) return mapCache;
     const hub = ids.includes('town') ? 'town' : ids[0];
     const pos = {};
@@ -2042,8 +2051,9 @@ export default function install(game) {
           const len = Math.hypot(r.x, r.y) || 1;
           if (a === hub) {
             let x = pa.x + r.x * MW * 0.92, y = pa.y + r.y * MH * 0.82;
-            const d = Math.hypot(x - pa.x, (y - pa.y) * 1.5);
-            if (d < 170) { x = pa.x + (r.x / len) * 170; y = pa.y + (r.y / len) * 170 / 1.5; }
+            const f = MW > MH ? 1.5 : 0.8;
+            const d = Math.hypot(x - pa.x, (y - pa.y) * f);
+            if (d < 170) { x = pa.x + (r.x / len) * 170; y = pa.y + (r.y / len) * 170 / f; }
             pos[b] = { x, y };
           } else {
             pos[b] = { x: pa.x + (r.x / len) * 140, y: pa.y + (r.y / len) * 96 };
@@ -2141,6 +2151,8 @@ export default function install(game) {
     return openPanel({ id: 'map', title: '🗺️ 山谷地图', width: 720, render: renderMap });
   }
   function renderMap(body, panel) {
+    const availW = Math.max(240, (body.clientWidth || 696) - 36);
+    if (availW < 540) { MW = 400; MH = 600; } else { MW = 660; MH = 430; }
     const L = mapLayout();
     const st = uiState();
     const visited = st.visited || (st.visited = {});
@@ -2149,8 +2161,9 @@ export default function install(game) {
     const wrap = h('div', 'cv-map-wrap');
     const map = h('div', 'cv-map');
     map.innerHTML = mapSvg(L);
-    const avail = Math.max(240, (body.clientWidth || MW + 36) - 36);
-    const k = Math.min(1.08, avail / MW);
+    map.style.width = MW + 'px';
+    map.style.height = MH + 'px';
+    const k = Math.min(1.08, availW / MW);
     map.style.transform = `scale(${k.toFixed(4)})`;
     wrap.style.height = Math.round(MH * k) + 'px';
     for (const id of L.ids) {

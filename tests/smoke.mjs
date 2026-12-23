@@ -44,7 +44,7 @@ try {
     }
     return false;
   };
-  await dismiss();
+  for (let i = 0; i < 4; i++) { await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('跳过')); if (b) b.click(); }); await sleep(400); await dismiss(); }
   await page.screenshot({ path: path.join(shotDir, '00_boot.png') });
 
   const info = await page.evaluate(() => ({

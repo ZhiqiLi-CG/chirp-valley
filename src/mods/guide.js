@@ -474,14 +474,27 @@ export default function install(game) {
       for (const p of sc.portals || []) if (x > p.x - 30 && x < p.x + p.w + 30 && y > p.y - 30 && y < p.y + p.h + 30) return true;
       return false;
     };
-    const dirs = [[1, 0.35], [-1, 0.35], [0.6, 1], [-0.6, 1], [1, -0.5], [-1, -0.5], [0, 1], [0, -1]];
-    for (const dist of [140, 110, 80]) {
-      for (const [dx, dy] of dirs) {
-        const l = Math.hypot(dx, dy);
-        const tx = pl.x + dx / l * dist, ty = pl.y + dy / l * dist;
-        let ok = true;
-        for (let k = 16; k <= dist; k += 14) if (solid(pl.x + dx / l * k, pl.y + dy / l * k)) { ok = false; break; }
-        if (ok && !solid(tx, ty)) return { scene: sc.id, x: tx, y: ty };
+    // keep the spot clear of the HUD and of the coach card (bottom-left; full width on phones)
+    const W = game.screen?.w || window.innerWidth || 800, H = game.screen?.h || window.innerHeight || 600;
+    const narrow = W < 700;
+    const cardTop = H - (narrow ? 360 : 215), cardRight = Math.min(410, W - 10);
+    const onScreenOk = (x, y) => {
+      if (!game.worldToScreen) return true;
+      const q = game.worldToScreen(x, y);
+      if (q.x < 30 || q.x > W - 30 || q.y < 150 || q.y > H - 100) return false;
+      return !(q.y > cardTop - 30 && q.x < cardRight + 20);
+    };
+    const dirs = [[1, 0.35], [-1, 0.35], [1, -0.5], [-1, -0.5], [0.6, 1], [-0.6, 1], [0, -1], [0, 1]];
+    for (const strict of [true, false]) {
+      for (const dist of [140, 110, 80]) {
+        for (const [dx, dy] of dirs) {
+          const l = Math.hypot(dx, dy);
+          const tx = pl.x + dx / l * dist, ty = pl.y + dy / l * dist;
+          if (strict && !onScreenOk(tx, ty)) continue;
+          let ok = true;
+          for (let k = 16; k <= dist; k += 14) if (solid(pl.x + dx / l * k, pl.y + dy / l * k)) { ok = false; break; }
+          if (ok && !solid(tx, ty)) return { scene: sc.id, x: tx, y: ty };
+        }
       }
     }
     return null;
@@ -882,8 +895,8 @@ export default function install(game) {
     }
     return loose;
   }
-  const shown = (b) => !!b && b.offsetParent !== null && b.getBoundingClientRect().width > 0;
   function menuIsOpen() { return !!uiRoot()?.querySelector?.('.cv-menu.on'); }
+  const shown = (b) => !!b && b.offsetParent !== null && b.getBoundingClientRect().width > 0 && !(b.closest?.('.cv-menu') && !menuIsOpen());
   function modalUp() { return !!uiRoot()?.querySelector?.('.cv-layer:not(.closing),.cv-dlg-layer,.cv-confirm-layer,.cv-title'); }
   function updateHudRing() {
     let want = null, tip = target?.label || '点这里';
@@ -914,7 +927,9 @@ export default function install(game) {
     ringEl.style.left = (r.left - 4) + 'px'; ringEl.style.top = (r.top - 4) + 'px';
     ringEl.style.width = (r.width + 8) + 'px'; ringEl.style.height = (r.height + 8) + 'px';
     ringEl.style.borderRadius = getComputedStyle(ringBtn).borderRadius || '20px';
-    ringTip.style.left = (r.left + r.width / 2) + 'px'; ringTip.style.top = (r.top - 10) + 'px';
+    const tw = ringTip.offsetWidth || 80, vw = window.innerWidth || 800;
+    ringTip.style.left = Math.max(tw / 2 + 6, Math.min(vw - tw / 2 - 6, r.left + r.width / 2)) + 'px';
+    ringTip.style.top = Math.max(30, r.top - 10) + 'px';
   }
 
   // "新开放" card
@@ -1278,7 +1293,8 @@ export default function install(game) {
           const row = el('div', 'gd-feat' + (known ? '' : ' locked'));
           row.appendChild(el('span', 'ic', known ? f.icon : '🔒'));
           const tx = el('div', 'tx');
-          tx.appendChild(el('b', '', known ? f.title : `第 ${f.day} 天${f.level ? ' 或 Lv.' + f.level : ''}开放`));
+          const when = day() >= f.day ? '即将开放' : `第 ${f.day} 天${f.level ? '（或 Lv.' + f.level + '）' : ''}开放`;
+          tx.appendChild(el('b', '', known ? f.title : when));
           tx.appendChild(document.createElement('br'));
           tx.appendChild(el('span', '', known ? f.how : '到时候我会第一时间告诉你～'));
           row.appendChild(tx);

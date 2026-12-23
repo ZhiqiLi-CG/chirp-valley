@@ -1120,7 +1120,7 @@ export default function install(game) {
   }
   function drawTile(ctx, kind, x, y) {
     checkScale(ctx);
-    const k = TILES[kind] ? kind : '__unknown';
+    const k = (kind === 'water' || TILES[kind]) ? kind : '__unknown';
     const h = hash2(Math.floor(x / 32), Math.floor(y / 32));
     if (k === 'water') {
       const v = h % WV, f = (Math.floor(now() * 7) + (h >>> 7)) % WN;
@@ -1399,7 +1399,38 @@ export default function install(game) {
     G: null, L: null, TR: null, a: 0, sA: 0, cA: 1, LX: -1, t: 0, sd: 0,
     flap: 0, tuftRot: 0, tuftK: 1, tailWag: 0, lift0: 0, lift1: 0, swing0: 0, swing1: 0,
     eyeMode: 'normal', open: 1, gx: 0, gy: 0, mouth: 0, emo: 'neutral', eyeScale: 1, tear: false, blushK: 1,
+    res: 0, wLen: 10, wWid: 5,
   };
+
+  // ---- resting views (exact front/side/back) rasterise their static layers once per look, build and view;
+  // turning, preening and close-ups above ~2.5x draw live vectors
+  const chirpSprites = new Map();
+  let chirpPx = 0;                                  // pixel budget of the cache (~64 MB)
+  function chirpCacheRes(ctx, K) {
+    if (!SC) checkScale(ctx);
+    const d = SC * K;                               // supersampled so downscaled blits stay as crisp as live vectors
+    const r = Math.ceil(d * (d < 3 ? 2 : 1.5) * 2) / 2;
+    return r <= 10 ? r : 0;
+  }
+  function chirpBlit(ctx, key, bx, by, bw, bh, fn) {
+    let s = chirpSprites.get(key);
+    if (s === undefined) {
+      if (chirpSprites.size > 800 || chirpPx > 16e6) { chirpSprites.clear(); chirpPx = 0; }
+      const r = V.res;
+      const c = makeCanvas(Math.ceil(bw * r), Math.ceil(bh * r));
+      chirpPx += Math.ceil(bw * r) * Math.ceil(bh * r);
+      const g = c && c.getContext('2d');
+      s = null;
+      if (g) {
+        g.setTransform(r, 0, 0, r, -bx * r, -by * r);
+        g.lineJoin = 'round'; g.lineCap = 'round';
+        try { fn(g); s = { c, x: bx, y: by, w: c.width / r, h: c.height / r }; } catch (e) { warn('chirp sprite', e); }
+      }
+      chirpSprites.set(key, s);
+    }
+    if (s) ctx.drawImage(s.c, s.x, s.y, s.w, s.h);
+    else fn(ctx);
+  }
 
   function chirpFeet(ctx) {
     const G = V.G, k = G.R / 14;
@@ -1481,6 +1512,13 @@ export default function install(game) {
     const len = (10 + 0.6 * flat) * Math.min(1.12, 0.7 + 0.3 * k), wid = (4.9 + 1.5 * flat) * k;
     ctx.save();
     ctx.translate(px, py); ctx.rotate(rot);
+    V.wLen = len; V.wWid = wid;
+    if (V.res) chirpBlit(ctx, 'w|' + L.key + '|' + len.toFixed(2) + '|' + wid.toFixed(2) + '|' + V.LX + '|' + V.res, -wid - 1.2, -wid * 0.3 - 1.2, wid * 2 + 2.4, len * 1.12 + wid * 0.3 + 2.4, wingShape);
+    else wingShape(ctx);
+    ctx.restore();
+  }
+  function wingShape(ctx) {
+    const L = V.L, len = V.wLen, wid = V.wWid;
     wingPath(ctx, len, wid);
     ctx.fillStyle = L.wing; ctx.fill();
     ctx.save(); ctx.clip();
@@ -1495,7 +1533,6 @@ export default function install(game) {
     ctx.moveTo(-wid * 0.14, len * 0.86); ctx.quadraticCurveTo(-wid * 0.18, len * 0.66, -wid * 0.1, len * 0.52);
     ctx.moveTo(wid * 0.18, len * 0.86); ctx.quadraticCurveTo(wid * 0.16, len * 0.66, wid * 0.1, len * 0.5);
     ctx.stroke();
-    ctx.restore();
   }
 
   function chirpFluff(ctx) {
@@ -1634,6 +1671,13 @@ export default function install(game) {
     }
   }
   function chirpBody(ctx) {
+    if (!V.res) { chirpBodyLive(ctx); return; }
+    const G = V.G, L = V.L;
+    chirpBlit(ctx, 'b|' + L.key + '|' + V.TR.build + '|' + V.TR.pattern + '|' + V.a.toFixed(3) + '|' + V.LX + '|' + V.res,
+      -G.R - 5, G.T - 4, G.R * 2 + 10, G.B - G.T + 7, chirpBodyFluff);
+  }
+  function chirpBodyFluff(ctx) { chirpFluff(ctx); chirpBodyLive(ctx); }
+  function chirpBodyLive(ctx) {
     const G = V.G, L = V.L, sA = V.sA;
     const wr = 1 + 0.05 * sA, wl = 1 - 0.07 * sA, dx = 1.3 * sA;
     chirpBodyPath(ctx, G, wr, wl, dx);
@@ -1644,9 +1688,14 @@ export default function install(game) {
     ctx.fillStyle = bodyShade(ctx, G, V.LX); ctx.fillRect(-G.R - 5, G.T - 5, G.R * 2 + 10, G.B - G.T + 10);
     ctx.fillStyle = bodyAO(ctx, G); ctx.fillRect(-G.R - 5, G.B - 8, G.R * 2 + 10, 9);
     softDot(ctx, V.LX * G.R * 0.42, G.T + 6.2, 4.2, 2.6, '#ffffff', 0.5);
-    // bounce light on the shaded lower edge
+    // bounce light on the shaded lower edge, rim light along the lit top edge
     ctx.strokeStyle = 'rgba(255,246,226,0.22)'; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.ellipse(0, G.M + 1, G.R * 0.92, (G.B - G.M) * 0.92, 0, 0.35 * Math.PI, 0.75 * Math.PI); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.38)'; ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    if (V.LX < 0) ctx.ellipse(dx * 0.5, G.M + 0.5, G.R * 0.9, (G.M - G.T) * 0.92, 0, Math.PI * 1.08, Math.PI * 1.42);
+    else ctx.ellipse(dx * 0.5, G.M + 0.5, G.R * 0.9, (G.M - G.T) * 0.92, 0, Math.PI * 1.58, Math.PI * 1.92);
+    ctx.stroke();
     ctx.restore();
     chirpBodyPath(ctx, G, wr, wl, dx);
     ctx.strokeStyle = L.bodyOL; ctx.lineWidth = 1.35; ctx.stroke();
@@ -1762,22 +1811,27 @@ export default function install(game) {
     const k = V.G.R / 14 > 1.05 ? 1.05 : 1;
     if (V.sA < 0.56) {
       const w = 2.95 * k * (1 - V.sA * 0.35), h = 3.25 * k;
-      const lo = op * 2.4;
+      const lo = op * 3;
       if (op > 0.04) {
-        ell(ctx, bx, by + 1.2 + lo * 0.4, w * 0.74, 0.7 + lo * 0.55, '#7a3443');
-        ell(ctx, bx, by + 1.6 + lo * 0.62, w * 0.42, 0.3 + lo * 0.25, '#ff8f95');
+        // open mouth: dark crescent between the lifted upper beak and the dropped lower jaw
         ctx.beginPath();
-        ctx.moveTo(bx - w * 0.66, by + 1 + lo * 0.5);
-        ctx.quadraticCurveTo(bx, by + 2.9 + lo, bx + w * 0.66, by + 1 + lo * 0.5);
-        ctx.quadraticCurveTo(bx, by + 1.8 + lo * 0.7, bx - w * 0.66, by + 1 + lo * 0.5);
-        ctx.closePath(); fillStroke(ctx, L.beakD, L.beakOL, 0.8);
+        ctx.moveTo(bx - w * 0.8, by + 0.2);
+        ctx.quadraticCurveTo(bx, by + 0.6 + lo * 1.25, bx + w * 0.8, by + 0.2);
+        ctx.quadraticCurveTo(bx, by + 0.9, bx - w * 0.8, by + 0.2);
+        ctx.closePath(); ctx.fillStyle = '#6e2c3c'; ctx.fill();
+        ell(ctx, bx, by + 0.8 + lo * 0.72, w * 0.4, 0.3 + lo * 0.2, '#ff8f9c');
+        ctx.beginPath();
+        ctx.moveTo(bx - w * 0.7, by + 0.6 + lo * 0.62);
+        ctx.quadraticCurveTo(bx, by + 2.6 + lo * 1.02, bx + w * 0.7, by + 0.6 + lo * 0.62);
+        ctx.quadraticCurveTo(bx, by + 1.5 + lo * 0.9, bx - w * 0.7, by + 0.6 + lo * 0.62);
+        ctx.closePath(); fillStroke(ctx, shade(L.beak, -0.06), L.beakOL, 0.8);
       }
-      const tipY = by + h - op * 1.2;
+      const tipY = by + h * (1 - 0.42 * op);
       ctx.beginPath();
       ctx.moveTo(bx - w, by - 0.5);
       ctx.quadraticCurveTo(bx, by - 1.9, bx + w, by - 0.5);
-      ctx.quadraticCurveTo(bx + w * 0.62, by + h * 0.5, bx, tipY);
-      ctx.quadraticCurveTo(bx - w * 0.62, by + h * 0.5, bx - w, by - 0.5);
+      ctx.quadraticCurveTo(bx + w * 0.62, by + h * 0.5 * (1 - 0.3 * op), bx, tipY);
+      ctx.quadraticCurveTo(bx - w * 0.62, by + h * 0.5 * (1 - 0.3 * op), bx - w, by - 0.5);
       ctx.closePath(); fillStroke(ctx, L.beak, L.beakOL, 0.85);
       ell(ctx, bx + LX * w * 0.36, by + 0.15, w * 0.3, 0.62, L.beakL);
     } else {
@@ -1859,6 +1913,12 @@ export default function install(game) {
     ctx.rotate(lean);
     const kk = V.tuftK * (G.k < 1 ? 1.08 : 1);
     ctx.scale(kk, kk);
+    if (V.res && st !== 'plume') chirpBlit(ctx, 'u|' + L.key + '|' + st + '|' + V.LX + '|' + V.res, -12, -15, 24, 18, tuftShape);
+    else tuftShape(ctx);
+    ctx.restore();
+  }
+  function tuftShape(ctx) {
+    const L = V.L, st = V.TR.tuft;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const sA = V.sA;
     if (st === 'curl') {
@@ -1914,7 +1974,6 @@ export default function install(game) {
       tuftFeather(ctx, 0.6, 6.8, 2.5, 1);
       tuftFeather(ctx, 0.04, 10.6, 3.1, 1.6);
     }
-    ctx.restore();
   }
 
   function drawChirp(ctx, x, y, look, o) {
@@ -2009,7 +2068,10 @@ export default function install(game) {
     if (o.shadow !== false && !(lastShadow.t === real && Math.abs(lastShadow.x - x) < 2 && Math.abs(lastShadow.y - y) < 4)) {
       drawShadow(ctx, x, y, G.R * 0.9 * K * (1 + bob * 0.025));
     }
-    const mirrored = yaw < 0, a = Math.abs(yaw);
+    const mirrored = yaw < 0;
+    let a = Math.abs(yaw), card = false;
+    if (a < 1e-3) { a = 0; card = true; } else if (Math.abs(a - HALF) < 1e-3) { a = HALF; card = true; } else if (a > Math.PI - 1e-3) { a = Math.PI; card = true; }
+    V.res = card && !o.portrait && !o.live ? chirpCacheRes(ctx, K) : 0;
     V.G = G; V.L = L; V.TR = TR; V.a = a; V.sA = Math.sin(a); V.cA = Math.cos(a); V.LX = mirrored ? 1 : -1; V.t = t; V.sd = sd;
     V.flap = flap; V.tuftRot = tuftRot; V.tuftK = tuftK; V.tailWag = tailWag;
     V.lift0 = lift0; V.lift1 = lift1; V.swing0 = swing0; V.swing1 = swing1;
@@ -2025,7 +2087,7 @@ export default function install(game) {
       ctx.scale(sx, sy);
       chirpTail(ctx, false);
       chirpWing(ctx, 0, false); chirpWing(ctx, 1, false);
-      chirpFluff(ctx);
+      if (!V.res) chirpFluff(ctx);
       const hx = 0, hy = G.HY;
       ctx.save();
       if (tilt) { ctx.translate(hx, hy); ctx.rotate(tilt * 0.35); ctx.translate(-hx, -hy); }
@@ -2500,6 +2562,12 @@ export default function install(game) {
       petLeaf(ctx, 2, -3.4, 1.1, 4.2, 2.2, '#8fd28a');
       ctx.restore();
     }
+    if (st >= 2) { // stub feet, tucked under the fluff
+      for (const sg of [-1, 1]) {
+        const lift = PS.moving ? Math.max(0, sg * Math.sin(PS.ph * Math.PI * 2)) * 1.2 : 0;
+        ctx.beginPath(); ctx.ellipse(sg * 3.3 + 1, cy + R * 0.92 - lift, 2.1, 1.5, 0, 0, TAU); fillStroke(ctx, shade(c, -0.14), ol, 1);
+      }
+    }
     // body
     fluffPath(ctx, 0, cy, R, 0.96, st === 1 ? 9 : 11, st === 1 ? 0.9 : 1.15, 0.2);
     ctx.fillStyle = c; ctx.fill();
@@ -2512,9 +2580,6 @@ export default function install(game) {
     fluffPath(ctx, 0, cy, R, 0.96, st === 1 ? 9 : 11, st === 1 ? 0.9 : 1.15, 0.2);
     ctx.strokeStyle = ol; ctx.lineWidth = 1.2; ctx.stroke();
     softDot(ctx, -R * 0.42, cy - R * 0.5, R * 0.38, R * 0.24, '#ffffff', 0.7);
-    if (st >= 2) { // stub feet
-      for (const s of [-1, 1]) { const lift = PS.moving ? Math.max(0, s * Math.sin(PS.ph * Math.PI * 2)) * 1.2 : 0; ell(ctx, s * 3.2 + 1, cy + R * 0.95 - lift, 1.9, 1.2, shade(c, -0.1)); ctx.beginPath(); ctx.ellipse(s * 3.2 + 1, cy + R * 0.95 - lift, 1.9, 1.2, 0, 0, TAU); ctx.strokeStyle = ol; ctx.lineWidth = 0.9; ctx.stroke(); }
-    }
     // face (turned a little toward +x)
     const es = st === 1 ? 1.12 : 1;
     const fy = cy + (st === 1 ? 0.6 : 0.2);
@@ -2762,7 +2827,7 @@ export default function install(game) {
     drawPortrait: guard('drawPortrait', drawPortrait),
     drawGlow: guard('drawGlow', drawGlow),
     hasWearable: (id) => wearables.has(String(id)),
-    tileKinds: Object.keys(TILES).filter((k) => k !== '__unknown'),
+    tileKinds: Object.keys(TILES).filter((k) => k !== '__unknown').concat('water'),
     propKinds: Object.keys(PROPS).filter((k) => k !== '__unknown'),
     chirpOptions: { build: Object.keys(BUILDS), tuftStyle: TUFT_KEYS.slice(), tail: TAIL_KEYS.slice(), pattern: PATTERN_KEYS.slice(), eye: EYE_KEYS.slice(), emotion: EMOTION_KEYS.slice(), emote: Object.keys(EMOTES) },
     petStages: 3,
@@ -2872,7 +2937,7 @@ export default function install(game) {
         EMOTION_KEYS.forEach((em, i) => drawPortrait(c, 1296 + i * 76, 404, 68, i % 2 ? LOOKS[i] : base, { emotion: em }));
         ['happy', 'surprised', 'sad', 'angry'].forEach((em, i) => drawChirp(c, 1360 + i * 150, 640, LOOKS[i === 0 ? 0 : i + 2], { dir: i === 3 ? 'right' : 'down', emotion: em, scale: 2.2 }));
         drawPortrait(c, 1300, 670, 80, base, { talking: true }); drawPortrait(c, 1390, 670, 80, LOOKS[1], { talking: true });
-        drawChirp(c, 1560, 748, base, { dir: 'down', talking: true, scale: 2 }); drawChirp(c, 1700, 748, LOOKS[2], { dir: 'right', talking: true, scale: 2 });
+        drawChirp(c, 1560, 748, base, { dir: 'down', talking: true, scale: 2, t: 0.12 }); drawChirp(c, 1700, 748, LOOKS[2], { dir: 'right', talking: true, scale: 2, t: 0.12 });
         // G (0,760): 3x builds + side/back variety
         title(c, 'G · 3× 体型 / 侧面 / 背面', 12, 772);
         ['round', 'slim', 'chubby', 'small'].forEach((b, i) => drawChirp(c, 80 + i * 150, 960, LOOKS[[0, 1, 2, 5][i]], { dir: ['down', 'right', 'down', 'left'][i], scale: 3 }));
@@ -2894,6 +2959,13 @@ export default function install(game) {
           const st = SETS[q[1]];
           drawChirp(c, 720 + i * 150, 1400, Object.assign({}, LOOKS[[0, 1, 2, 5][i]], { build: q[0], hat: st[0], outfit: st[1], accessory: st[2] }), { dir: i === 1 ? 'right' : 'down', scale: 2.6 });
         });
+        // L (1280,1140): close-ups
+        title(c, 'L · 特写（说话 / 宠物 4×）', 1292, 1152);
+        drawPortrait(c, 1290, 1170, 150, base, { talking: true, t: 0.12 });
+        drawChirp(c, 1560, 1470, LOOKS[2], { dir: 'right', talking: true, scale: 4, t: 0.12 });
+        drawPet(c, 1740, 1330, 'puff', { stage: 2, scale: 4, t: 1 });
+        drawPet(c, 1740, 1480, 'pebble', { stage: 1, scale: 4, t: 1 });
+        drawPet(c, 1380, 1500, 'sprout', { stage: 2, scale: 4, t: 1, happy: true });
         // I (1280,760): crowd at game scale
         title(c, 'I · 人群', 1292, 772);
         for (let i = 0; i < 24; i++) {

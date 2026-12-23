@@ -228,6 +228,33 @@ function bake(game, opts) {
       for (let i = 0; i < N; i++) DEPTH[i] = Math.max(DEPTH[i], src[i] * 0.6);
     } else DEPTH = null;
     for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) buildCand(tx, ty);
+    findRosettes();
+  }
+  // a big enough plaza gets a ring rosette around its innermost point
+  const ROS = [];
+  function findRosettes() {
+    ROS.length = 0;
+    const P = SDF[PLAZA]; if (!P) return;
+    const seen = new Uint8Array(N), stack = [];
+    for (let i0 = 0; i0 < N; i0++) {
+      if (seen[i0] || grp[i0] !== PLAZA) continue;
+      let best = -1, sx = 0, sy = 0, sn = 0, count = 0;
+      stack.length = 0; stack.push(i0); seen[i0] = 1;
+      const cells = [];
+      while (stack.length) {
+        const i = stack.pop(); cells.push(i); count++;
+        const x = i % W, y = (i / W) | 0;
+        if (P[i] > best + 1e-4) best = P[i];
+        if (x > 0 && !seen[i - 1] && grp[i - 1] === PLAZA) { seen[i - 1] = 1; stack.push(i - 1); }
+        if (x < W - 1 && !seen[i + 1] && grp[i + 1] === PLAZA) { seen[i + 1] = 1; stack.push(i + 1); }
+        if (y > 0 && !seen[i - W] && grp[i - W] === PLAZA) { seen[i - W] = 1; stack.push(i - W); }
+        if (y < H - 1 && !seen[i + W] && grp[i + W] === PLAZA) { seen[i + W] = 1; stack.push(i + W); }
+      }
+      if (count < 16 || best < 1.9) continue;
+      for (const i of cells) if (P[i] >= best - 1e-4) { sx += (i % W) + 0.5; sy += ((i / W) | 0) + 0.5; sn++; }
+      const R = Math.min(best - 0.45, 3.3) * T;
+      ROS.push(sx / sn * T, sy / sn * T, R);
+    }
   }
   function buildCand(tx, ty) {
     const i = ty * W + tx; let n = 0;
@@ -558,6 +585,12 @@ function bake(game, opts) {
         case 'Q': for (let i = 0; i < a.length; i += 6) { c.moveTo(a[i], a[i + 1]); c.quadraticCurveTo(a[i + 2], a[i + 3], a[i + 4], a[i + 5]); } c.strokeStyle = b.style; c.lineWidth = b.lw; c.stroke(); break;
         case 'L': for (let i = 0; i < a.length; i += 4) { c.moveTo(a[i], a[i + 1]); c.lineTo(a[i + 2], a[i + 3]); } c.strokeStyle = b.style; c.lineWidth = b.lw; c.stroke(); break;
         case 'R': for (let i = 0; i < a.length; i += 5) { if (c.roundRect) c.roundRect(a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4]); else c.rect(a[i], a[i + 1], a[i + 2], a[i + 3]); } c.fillStyle = b.style; c.fill(); break;
+        case 'A': // annular sector: cx,cy,r0,r1,a0,a1
+          for (let i = 0; i < a.length; i += 6) {
+            const x = a[i], y = a[i + 1], r0 = a[i + 2], r1 = a[i + 3], a0 = a[i + 4], a1 = a[i + 5];
+            c.moveTo(x + Math.cos(a0) * r1, y + Math.sin(a0) * r1); c.arc(x, y, r1, a0, a1); c.arc(x, y, r0, a1, a0, true); c.closePath();
+          }
+          c.fillStyle = b.style; c.fill(); break;
         case 'S': // soft irregular stone: x,y,w,h + four corner radii
           for (let i = 0; i < a.length; i += 8) {
             const x = a[i], y = a[i + 1], w = a[i + 2], h = a[i + 3];
@@ -685,7 +718,8 @@ function bake(game, opts) {
             else if (a < 0.345 + lush * 0.33) type = 4;       // pebble
             else if (a < 0.352 + lush * 0.336) type = 12;     // mushroom
           } else if (g === PATH || g === DIRT) {
-            if (a < 0.26) type = 4;
+            if (a < 0.045 && m > 0.5) type = 15;               // flat stone set in the path
+            else if (a < 0.26) type = 4;
             else if (a < 0.36 && g2 === GREEN) type = 5;      // fallen petals near grass
             else if (a < 0.4) type = 6;                        // leaf
             else if (g === DIRT && a < 0.48) type = 10;        // crack
@@ -696,6 +730,7 @@ function bake(game, opts) {
             else if (a < 0.07) type = 7;                       // shell
             else if (a < 0.095) type = 8;                      // starfish
             else if (a < 0.16) type = 4;
+            else if (a < 0.19 && (g2 !== LIQUID || m > 1)) type = 16;  // crab hole
           } else if (g === LIQUID) {
             if (g2 === GREEN && m > 0.12 && m < 1.0 && a < 0.55) type = 11;  // lily pads at banks
           } else if (g === STONE) {
@@ -708,6 +743,7 @@ function bake(game, opts) {
       }
     }
     flush(c);
+    drawStars(c);
     for (let i = 0; i < decalList.length; i += 6) decal(c, decalList[i], decalList[i + 1], decalList[i + 2], decalList[i + 3], decalList[i + 4], decalList[i + 5]);
   }
   function hasCand(ci, g) { for (let k = 0; k < candN[ci]; k++) if (cand[ci * 6 + k] === g) return true; return false; }
@@ -735,8 +771,54 @@ function bake(game, opts) {
   const COB = ['rgb(200,189,170)', 'rgb(207,196,177)', 'rgb(213,203,185)', 'rgb(219,209,191)', 'rgb(224,215,198)', 'rgb(229,221,205)'];
   const COB_SANDY = 'rgb(226,206,176)', COB_COOL = 'rgb(206,204,196)';
   const RH = 32 / 3;
+  function inRosette(x, y, pad) {
+    for (let i = 0; i < ROS.length; i += 3) { const dx = x - ROS[i], dy = y - ROS[i + 1], r = ROS[i + 2] + pad; if (dx * dx + dy * dy < r * r) return true; }
+    return false;
+  }
+  const ROSE_TONE = ['rgb(222,210,190)', 'rgb(210,192,166)', 'rgb(226,216,198)', 'rgb(204,184,158)'];
+  function rosette(tx, ty) {
+    const X = tx * T, Y = ty * T;
+    for (let q = 0; q < ROS.length; q += 3) {
+      const cx = ROS[q], cy = ROS[q + 1], R = ROS[q + 2];
+      if (cx + R < X || cx - R > X + T || cy + R < Y || cy - R > Y + T) continue;
+      const RING = 9.5, K = Math.floor((R - 8) / RING);
+      for (let k = 0; k <= K; k++) {
+        const r0 = 8 + k * RING, r1 = k === K ? R : r0 + RING;
+        const n = Math.max(6, Math.round(TAU * (r0 + r1) * 0.5 / (k === K ? 9 : 13)));
+        const a0 = (k & 1) ? Math.PI / n : 0;
+        const tone = k === K ? 'rgb(196,180,156)' : ROSE_TONE[k % ROSE_TONE.length];
+        for (let i = 0; i < n; i++) {
+          const aa = a0 + i / n * TAU, ab = aa + TAU / n, am = (aa + ab) / 2, rm = (r0 + r1) / 2;
+          const mx = cx + Math.cos(am) * rm, my = cy + Math.sin(am) * rm;
+          if (mx < X || mx >= X + T || my < Y || my >= Y + T) continue;   // each stone belongs to one tile
+          const h = hashI(k * 131 + i, q, seed);
+          const ga = 0.75 / rm, rr0 = r0 + 0.7, rr1 = r1 - 0.7;
+          bk(22, 'A', 'rgba(108,94,74,0.5)').push(cx + 0.8, cy + 0.9, rr0, rr1, aa + ga, ab - ga);
+          bk(23, 'A', h > 0.9 ? COB_SANDY : tone).push(cx, cy, rr0, rr1, aa + ga, ab - ga);
+          bk(24, 'A', 'rgba(255,252,242,0.26)').push(cx - 0.4, cy - 0.5, rr0 + (rr1 - rr0) * 0.55, rr1 - 0.4, aa + ga * 1.6, ab - ga * 1.6);
+        }
+      }
+      // centre medallion: a disc with an eight-point compass star
+      if (cx >= X && cx < X + T && cy >= Y && cy < Y + T) centreStar.push(cx, cy);
+    }
+  }
+  const centreStar = [];
+  function drawStars(c) {
+    for (let i = 0; i < centreStar.length; i += 2) {
+      const x = centreStar[i], y = centreStar[i + 1];
+      shadowE(c, x + 0.8, y + 1, 7.4, 7.4, 0.3);
+      c.fillStyle = 'rgb(214,198,172)'; c.beginPath(); c.arc(x, y, 7.2, 0, TAU); c.fill();
+      c.fillStyle = 'rgb(186,150,104)'; c.beginPath();
+      for (let k = 0; k < 16; k++) { const a = k / 16 * TAU - Math.PI / 2, r = k & 1 ? 2.4 : (k & 2 ? 4.6 : 6.6); const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (k) c.lineTo(px, py); else c.moveTo(px, py); }
+      c.closePath(); c.fill();
+      c.fillStyle = 'rgba(255,244,220,0.55)'; c.beginPath(); c.moveTo(x, y - 6.6); c.lineTo(x + 1.2, y - 1.2); c.lineTo(x - 1.2, y - 1.2); c.closePath(); c.fill();
+      c.fillStyle = 'rgb(230,214,180)'; c.beginPath(); c.arc(x, y, 1.4, 0, TAU); c.fill();
+    }
+    centreStar.length = 0;
+  }
   function cobbles(tx, ty) {
     const X = tx * T, Y = ty * T;
+    if (ROS.length) rosette(tx, ty);
     for (let r = 0; r < 3; r++) {
       const row = ty * 3 + r, yy = Y + r * RH;
       const off = (row & 1) ? 16 : 0;           // running bond
@@ -749,6 +831,7 @@ function bake(game, opts) {
         for (let k = 0; k < cuts.length - 1; k++) {
           const x0 = cx0 + cuts[k] * 32, x1 = cx0 + cuts[k + 1] * 32, mid = (x0 + x1) / 2;
           if (mid < X || mid >= X + 32) continue;  // each stone belongs to one tile
+          if (inRosette(mid, yy + RH / 2, 4)) continue;
           const s = sample(mid, yy + RH / 2);
           if (s.g !== PLAZA || s.m < 0.2) continue;
           const h = hashI(cell * 7 + k, row, seed), h2 = hashI(row, cell * 5 + k, seed ^ 3);
@@ -922,6 +1005,21 @@ function bake(game, opts) {
         c.fillStyle = 'rgba(128,170,84,0.75)'; c.beginPath();
         for (let i = 0; i < 7; i++) { const px = x + (hashI(i, x | 0, 13) - 0.5) * 7, py = y + (hashI(i, y | 0, 14) - 0.5) * 4; c.moveTo(px + 1.1, py); c.arc(px, py, 0.7 + hashI(i, 3, x | 0) * 0.8, 0, TAU); }
         c.fill();
+        break;
+      }
+      case 15: { // flat stone set into the path, half sunk
+        const rx = 4.2 + cc * 2.6, ry = rx * (0.58 + dd * 0.15), ro = (b - 0.5) * 0.8;
+        c.fillStyle = 'rgba(120,96,64,0.28)'; c.beginPath(); c.ellipse(x + 0.6, y + 0.8, rx + 1, ry + 0.9, ro, 0, TAU); c.fill();
+        c.fillStyle = b < 0.5 ? '#d8cfbf' : '#cfc6b4'; c.beginPath(); c.ellipse(x, y, rx, ry, ro, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(255,253,245,0.45)'; c.beginPath(); c.ellipse(x - rx * 0.22, y - ry * 0.3, rx * 0.6, ry * 0.42, ro, 0, TAU); c.fill();
+        c.strokeStyle = 'rgba(110,98,82,0.35)'; c.lineWidth = 0.6; c.beginPath(); c.ellipse(x, y, rx, ry, ro, 0.2, Math.PI - 0.2); c.stroke();
+        break;
+      }
+      case 16: { // crab hole: a dark pinhole with a ring of kicked-up sand
+        c.fillStyle = 'rgba(255,250,232,0.6)'; c.beginPath(); c.ellipse(x - 0.4, y - 0.4, 2.2, 1.6, 0, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(150,118,76,0.55)'; c.beginPath(); c.ellipse(x, y, 1.1, 0.8, 0, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(200,170,120,0.5)';
+        for (let i = 0; i < 4; i++) { const an = b * TAU + i * 1.7; c.beginPath(); c.arc(x + Math.cos(an) * 3.2, y + Math.sin(an) * 2.2, 0.45, 0, TAU); c.fill(); }
         break;
       }
       case 14: { // weed sprout on soil
@@ -1203,8 +1301,9 @@ function bake(game, opts) {
         for (let i = 0; i < g.length; i += 4) {
           const a = Math.sin(t * 1.7 + g[i + 3] * 3);
           if (pass === 0 ? (a < 0.35 || a > 0.8) : a <= 0.8) continue;
-          const dx = Math.sin(t * 0.5 + g[i + 3]) * 1.8, L = g[i + 2] * (pass ? 1 : 0.7);
+          const dx = Math.sin(t * 0.5 + g[i + 3]) * 1.8, L = g[i + 2] * (pass ? 0.8 : 0.7);
           ctx.moveTo(g[i] + dx - L, g[i + 1]); ctx.lineTo(g[i] + dx + L, g[i + 1]); n++;
+          if (pass) { const V = L * 0.55 * (a - 0.8) * 5; ctx.moveTo(g[i] + dx, g[i + 1] - V); ctx.lineTo(g[i] + dx, g[i + 1] + V); }
         }
       }
       if (n) { ctx.strokeStyle = pass ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1.1; ctx.stroke(); }
@@ -1357,7 +1456,7 @@ function demoKindAt(tx, ty) {
   // winding path from the west edge to the plaza, and on across the bridge to the house
   const pc = 12.5 + 2.4 * Math.sin(tx * 0.3);
   if (tx <= 16 && Math.abs(ty - pc) <= 1.05) return 'path';
-  if (tx >= 23 && tx <= 31 && ty >= 13 && ty <= 14) return 'path';
+  if (tx >= 23 && tx <= 34 && ty >= 13 && ty <= 14) return 'path';
   if (tx >= 33 && tx <= 34 && ty >= 9 && ty <= 14) return 'path';
   // field
   if (tx >= 11 && tx <= 15 && ty >= 2 && ty <= 6) {
@@ -1368,7 +1467,7 @@ function demoKindAt(tx, ty) {
   if (tx === 13 && ty >= 8 && ty <= 11) return 'dirt';
   // rocks
   if (tx + ty * 1.3 <= 4.5) return 'stone';
-  if ((tx - 21) * (tx - 21) + (ty - 4) * (ty - 4) <= 4.5) return 'stone';
+  if ((tx - 21) * (tx - 21) / 7 + (ty - 4) * (ty - 4) / 3.2 + 0.25 * Math.sin(tx * 1.7 + ty) <= 1) return 'stone';
   // meadows
   if ((tx - 4.5) * (tx - 4.5) / 16 + (ty - 6.5) * (ty - 6.5) / 9 <= 1) return 'meadow';
   if ((tx - 36) * (tx - 36) + (ty - 15) * (ty - 15) <= 10) return 'meadow';
@@ -1388,13 +1487,14 @@ export default function install(game) {
   const T = game.TILE || 32;
   let ground = null;
   game.kit.terrain.demoKindAt = demoKindAt;
+  const over = game.kit.terrain.demoOverrides = {};
   game.registerScene({
     id: 'demo_terrain', name: '地表演示', w: 40, h: 26,
     spawn: { x: 20 * T, y: 12 * T }, arrivals: { town: { x: 20 * T, y: 12 * T } },
     spots: { a: { x: 18 * T, y: 11 * T }, b: { x: 21 * T, y: 11 * T }, c: { x: 18 * T, y: 14 * T }, d: { x: 21 * T, y: 14 * T } },
     music: 'town', portals: [],
     drawGround(ctx, view) {
-      if (!ground) { ground = game.kit.terrain.bake({ w: 40, h: 26, kindAt: demoKindAt, seed: 7, decals: true }); game.kit.terrain.demoGround = ground; }
+      if (!ground) { ground = game.kit.terrain.bake({ w: 40, h: 26, kindAt: (tx, ty) => over[tx + ',' + ty] || demoKindAt(tx, ty), seed: 7, decals: true }); game.kit.terrain.demoGround = ground; }
       ground.draw(ctx, view);
     },
     isSolid() { return false; },

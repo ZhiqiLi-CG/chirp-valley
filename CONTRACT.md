@@ -170,3 +170,11 @@ quests.active() / quests.isDone(id)
 - No top-level side effects besides the default export. No external assets, fonts, CDNs or network requests.
 - Keep per-frame work cheap (draw only the visible rect, no allocation storms).
 - Final report: at most 10 lines — what you built and any place you deviated from this contract.
+
+## Core additions (v2 engine — see the header of src/core.js for details)
+- `scene.drawables(view)` → array of `{y, draw(ctx,t), fadeWhenBehind?, fadeRect?, drawH?, fadeAlpha?}` drawn in the y-sorted pass with entities and the player:
+  use it for trees, buildings and tall props so the player walks in front of and behind them; `fadeWhenBehind` makes the object translucent while the player is hidden behind it.
+- Entities: optional `sortY`, `layer` (1–9 above the player, ≥10 above scene.drawOver), `drawOver(ctx,t)` (name tags, markers), `fadeWhenBehind`, `alwaysUpdate`, `hidden`, `highlight:false`.
+- `game.findPath(x1,y1,x2,y2,{scene,partial}) → [{x,y}]|null`, `game.walkTo(x,y,{run})`, `game.findFreeSpot`, `game.screenToWorld/worldToScreen`.
+- Player: `vx, vy, running`; event `player:step`; run with Shift / double tap. Touch: floating joystick + action button drawn on the canvas.
+- Saves: versioned, `game.onMigrate(fn)`, `game.exportSave()`, `game.importSave(json)`. F3 or `?debug` shows the debug overlay.

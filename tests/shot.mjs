@@ -29,11 +29,13 @@ try {
   await page.waitForFunction(() => window.game && window.game.scene, null, { timeout: 15000 });
   await sleep(1200);
   const dismiss = async () => { for (let i = 0; i < 30; i++) { if (!(await page.evaluate(() => !!game.ui?.isBlocking?.()))) return; await page.keyboard.press('Escape'); await sleep(50); await page.keyboard.press('Enter'); await sleep(50); await page.evaluate(() => game.ui?.closePanel?.()); } };
-  await dismiss();
+  for (let i = 0; i < 4; i++) { await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('跳过')); if (b) b.click(); }); await sleep(400); await dismiss(); }
   await page.evaluate(([m, w]) => { game.state.time.minutes = Number(m); const c = game.state.mods?.clock; if (c) { for (const k of Object.keys(c)) if (/weather/i.test(k) && typeof c[k] === 'string') c[k] = w; } }, [minutes, weather]);
   const p = pos && pos.includes(',') ? pos.split(',').map(Number) : null;
   await page.evaluate(([s, q]) => game.gotoScene(s, q ? { x: q[0], y: q[1] } : undefined), [scene, p]);
   await sleep(1500);
+  await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('跳过')); if (b) b.click(); });
+  await sleep(300);
   await dismiss();
   if (p) await page.evaluate((q) => { game.player.x = q[0]; game.player.y = q[1]; }, p);
   await sleep(600);
