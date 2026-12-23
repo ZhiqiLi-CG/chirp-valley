@@ -1,0 +1,122 @@
+/* 啾啾谷 · page shell. Game UI styles come from the ui module (ui.addStyle). */
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #1f2d2a;
+}
+
+body {
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC",
+    "Source Han Sans SC", system-ui, sans-serif;
+  color: #3b2a20;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+#game {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  touch-action: none;
+  outline: none;
+}
+
+/* overlay for the ui module: transparent to clicks except on its own controls */
+#ui-root {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+/* zero specificity: any rule the ui module writes wins */
+:where(#ui-root) :where(button, input, select, textarea, a, label, [role="button"]) {
+  pointer-events: auto;
+}
+:where(#ui-root) :where(input, textarea, [contenteditable="true"]) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* boot screen */
+#boot {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 40%, #a9dc8f 0%, #6fb36b 55%, #3f7d52 100%);
+  transition: opacity 0.5s ease;
+}
+#boot.boot-done { opacity: 0; pointer-events: none; }
+.boot-card { text-align: center; color: #fffaf0; text-shadow: 0 2px 0 rgba(40, 60, 30, 0.35); }
+.boot-title { font-size: 40px; font-weight: 800; letter-spacing: 6px; margin-top: 10px; }
+.boot-msg { font-size: 15px; margin-top: 8px; opacity: 0.92; min-height: 1.4em; padding: 0 16px; }
+#boot.boot-error .boot-msg { color: #fff2c4; font-weight: 700; }
+.boot-bird {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: #ffd36e;
+  box-shadow: inset 0 -8px 0 #f2b84f, 0 6px 0 rgba(30, 60, 30, 0.25);
+  animation: boot-hop 0.9s ease-in-out infinite;
+}
+.boot-bird::before {           /* tuft */
+  content: "";
+  position: absolute;
+  left: 27px;
+  top: -14px;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 18px solid #ff7f50;
+}
+.boot-bird::after {            /* eyes */
+  content: "";
+  position: absolute;
+  left: 18px;
+  top: 24px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3a2a22;
+  box-shadow: 22px 0 0 #3a2a22;
+}
+.boot-bird i {                 /* beak */
+  position: absolute;
+  left: 26px;
+  top: 34px;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 8px solid #f2a23a;
+}
+@keyframes boot-hop {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-12px); }
+}
+
+.noscript {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fffaf0;
+  font-size: 18px;
+  z-index: 200;
+}
