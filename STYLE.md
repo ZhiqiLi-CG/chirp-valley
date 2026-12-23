@@ -60,3 +60,24 @@ Open the PNG with the Read tool and judge it honestly against the rules above; i
 `QUERY='?demo=1' node tests/shot.mjs ...` passes a query string (kit files may register a `demo_<name>` scene only
 when `location.search` contains `demo`). Emoji show as empty boxes on this machine (no emoji font): ignore that.
 Screenshots are the only heavy thing you may run; no other servers or long jobs.
+
+## Scene brief (for every scene worker)
+The owner's verdict on the first pass: too crude, no complexity, no beauty. Scene complexity and beauty are the top
+priority of the whole project. The bar is a finished commercial cozy game, reached in our own original world.
+
+Complexity — a scene is a *place*, not a lawn with props:
+- 4–6 distinct sub-areas with their own character, connected by paths that curve, fork and loop (no single straight corridor), with at least one landmark visible from far (a tall, unusual, memorable structure of your own invention).
+- Height and depth cues: terraces/cliff edges with stairs, bridges over water, things to walk behind (canopies, arches, roofs via drawOver or entity layering), foreground silhouettes.
+- 8+ interactive set pieces beyond what the gameplay module already has (things to examine, sit on, ring, open, feed, collect once a day; small secrets; a hidden nook reached by an inconspicuous path), each with a short original text and a tiny reward or effect.
+- Ambient life: 3+ kinds of moving things (critters, flags, smoke, water wheels, boats, swings, laundry…), residents' spots placed where it makes sense.
+- Time and weather: looks different at night (lit windows/lamps via game.kit?.fx?.addLight) and in rain.
+- Keep every existing gameplay object, portal, arrival and spot working and reachable (contract rules: arrivals not on portals, spots walkable); you may enlarge the map.
+
+Beauty — follow the style rules at the top of this file; ground through `game.kit.terrain.bake` (no visible grid), plants through
+`game.kit.flora`, buildings/furniture through `game.kit.build`, atmosphere through `game.kit.fx`. Those kit files are being written
+right now: run `ls src/kit` before each round; when a file exists, read its header and use it; until then compose with `game.art`
+and your own shaded drawing, structured so the kit calls drop in (keep fallbacks: the scene must never throw when a kit is missing).
+
+Process: at least 8 screenshot rounds, covering every sub-area, plus one night shot (minutes=1290) and one rain shot; open each PNG
+with the Read tool and write down honestly what still looks cheap, empty, flat or repetitive, then fix it. Finish with
+`node --check` and `node tests/smoke.mjs <free port>` (no problems caused by your file; 404s of files still being written are expected).

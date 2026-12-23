@@ -7,7 +7,7 @@ const MODULES = [
   'mods/clock', 'mods/town', 'mods/farm', 'mods/home', 'mods/forest', 'mods/beach',
   'mods/shop', 'mods/restaurant', 'mods/arcade', 'mods/boutique', 'mods/hall', 'mods/pet', 'mods/tasks',
 ];
-const OPTIONAL = ['mods/jobs', 'mods/social', 'mods/story', 'kit/terrain', 'kit/flora', 'kit/build', 'kit/fx'];
+const OPTIONAL = ['mods/jobs', 'mods/social', 'mods/story', 'mods/guide', 'mods/workshop', 'mods/restore', 'mods/market', 'mods/events', 'mods/talents', 'kit/terrain', 'kit/flora', 'kit/build', 'kit/fx'];
 
 function bootEl() { return document.getElementById('boot'); }
 function bootText(text, isError) {

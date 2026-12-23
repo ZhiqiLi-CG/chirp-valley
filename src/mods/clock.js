@@ -50,6 +50,7 @@ export default function install(game) {
   const isOutdoor = () => !INDOOR.has(game.state?.player?.scene);
 
   function pickWeather() {
+    if (T().day <= 2) return 'sunny';   // the first two days are always fine weather
     const s = seasonIdx();
     const r = Math.random();
     if (s === 3) return r < 0.35 ? 'snow' : r < 0.6 ? 'cloudy' : 'sunny';
@@ -145,130 +146,228 @@ export default function install(game) {
     }
   }
 
-  // ---- overlay ----
-  // [minute, r, g, b, alpha]
-  const KEYS = [
-    [0, 18, 28, 80, 0.55], [300, 18, 28, 80, 0.5], [360, 255, 170, 110, 0.22], [450, 255, 215, 160, 0.09],
-    [540, 255, 255, 255, 0], [1020, 255, 255, 255, 0], [1080, 255, 150, 70, 0.2], [1170, 90, 60, 120, 0.38],
-    [1260, 18, 28, 80, 0.5], [1440, 18, 28, 80, 0.55],
+  // ---- atmosphere ----
+  // The look (colour grade, night light pools, glows) lives in game.kit.fx.grade; this module adds the
+  // weather layer: soft drifting cloud shadows, slanted rain with ground splashes, drifting snow.
+  // Everything is world-anchored (stays put when the camera moves) and pooled (no per-frame allocation).
+  const TAU = 6.283185307;
+  const rnd = Math.random;
+  let wtime = 0, cloudDrift = 0, rainK = 0, snowK = 0;
+  const RMAX = 260, SPMAX = 80, SMAX = 200;
+  const rX = new Float32Array(RMAX), rY = new Float32Array(RMAX), rH = new Float32Array(RMAX), rV = new Float32Array(RMAX), rL = new Uint8Array(RMAX);
+  const spX = new Float32Array(SPMAX), spY = new Float32Array(SPMAX), spA = new Float32Array(SPMAX), spS = new Float32Array(SPMAX);
+  let spHead = 0, rainInit = false, snowInit = false;
+  const sX = new Float32Array(SMAX), sY = new Float32Array(SMAX), sV = new Float32Array(SMAX), sP = new Float32Array(SMAX), sR = new Float32Array(SMAX);
+  for (let i = 0; i < SPMAX; i++) spA[i] = 1;
+  // cloud field: a few large shadows tiled over a 2600 x 1800 world-px torus
+  const CPX = 2600, CPY = 1800;
+  const CLOUDS = [
+    [180, 260, 760, 0], [1500, 1150, 640, 1], [2150, 420, 880, 2],
+    [900, 700, 700, 1], [380, 1450, 820, 2], [1900, 1600, 600, 0], [1250, 120, 720, 2],
   ];
-  const tint = [0, 0, 0, 0];
-  function computeTint(m) {
-    let i = 1;
-    while (i < KEYS.length - 1 && KEYS[i][0] < m) i++;
-    const a = KEYS[i - 1], b = KEYS[i];
-    const k = (m - a[0]) / (b[0] - a[0]);
-    for (let j = 0; j < 4; j++) tint[j] = a[j + 1] + (b[j + 1] - a[j + 1]) * k;
+  let cloudSpr = null;
+  function bakeClouds() {
+    cloudSpr = [];
+    for (let v = 0; v < 3; v++) {
+      const W = 256, H = 160;
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d');
+      let seed = 17 + v * 31;
+      const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      const n = 7 + v * 2;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + r() * 0.6;
+        const x = W / 2 + Math.cos(a) * W * (0.12 + r() * 0.16), y = H / 2 + Math.sin(a) * H * (0.1 + r() * 0.14);
+        const rad = H * (0.26 + r() * 0.16);
+        const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+        gr.addColorStop(0, 'rgba(30,38,72,0.55)'); gr.addColorStop(0.55, 'rgba(30,38,72,0.32)'); gr.addColorStop(1, 'rgba(30,38,72,0)');
+        g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      }
+      const gr = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, H * 0.42);
+      gr.addColorStop(0, 'rgba(30,38,72,0.45)'); gr.addColorStop(1, 'rgba(30,38,72,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      cloudSpr.push(c);
+    }
   }
-
-  let off = null, offCtx = null;
-  // weather particles in normalized coords
-  const N_RAIN = 110, N_SNOW = 70;
-  const rain = [], snow = [];
-  for (let i = 0; i < N_RAIN; i++) rain.push({ x: Math.random(), y: Math.random(), v: 0.9 + Math.random() * 0.6 });
-  for (let i = 0; i < N_SNOW; i++) snow.push({ x: Math.random(), y: Math.random(), v: 0.08 + Math.random() * 0.1, p: Math.random() * 6.28, r: 1.2 + Math.random() * 2 });
-  const clouds = [];
-  for (let i = 0; i < 4; i++) clouds.push({ x: Math.random(), y: 0.15 + Math.random() * 0.7, s: 0.25 + Math.random() * 0.25, v: 0.006 + Math.random() * 0.008 });
-  let wtime = 0;
+  const nightNow = () => {
+    const f = game.kit?.fx?.night;
+    if (f) return f();
+    const m = T().minutes;
+    return m >= 420 && m <= 1060 ? 0 : m < 300 || m > 1230 ? 1 : m < 420 ? 1 - (m - 300) / 120 : (m - 1060) / 170;
+  };
+  function camView() {
+    const cam = game.camera || { x: 0, y: 0 }, v = game.view || {};
+    CV.x = cam.x; CV.y = cam.y; CV.w = v.w || 640; CV.h = v.h || 384; CV.z = game.zoom || 1;
+    return CV;
+  }
+  const CV = { x: 0, y: 0, w: 640, h: 384, z: 1 };
+  const rainCount = () => Math.min(RMAX, Math.max(80, Math.round((CV.w * CV.h) / 1150)));
+  const snowCount = () => Math.min(SMAX, Math.max(60, Math.round((CV.w * CV.h) / 1500)));
+  function spawnDrop(i, anyHeight) {
+    rX[i] = CV.x - 40 + rnd() * (CV.w + 80);
+    rY[i] = CV.y + rnd() * (CV.h + 40);
+    const H0 = 70 + rnd() * 110;
+    rH[i] = anyHeight ? rnd() * H0 : H0;
+    rL[i] = rnd() < 0.42 ? 1 : 0;
+    rV[i] = rL[i] ? 400 + rnd() * 90 : 300 + rnd() * 70;
+  }
+  function spawnFlake(i, anywhere) {
+    sX[i] = CV.x - 30 + rnd() * (CV.w + 60);
+    sY[i] = anywhere ? CV.y - 20 + rnd() * (CV.h + 40) : CV.y - 10 - rnd() * 30;
+    sR[i] = rnd();                       // 0 far/small .. 1 near/big
+    sV[i] = 16 + sR[i] * 26 + rnd() * 6;
+    sP[i] = rnd() * TAU;
+  }
+  const RAIN_SLANT = 0.2;
 
   function updateParticles(dt) {
     wtime += dt;
-    for (const c of clouds) { c.x += c.v * dt; if (c.x > 1.4) c.x = -0.4; }
-    if (st.weather === 'rain') {
-      for (const p of rain) { p.y += p.v * dt * 1.4; p.x -= dt * 0.12; if (p.y > 1) { p.y = -0.05; p.x = Math.random() * 1.1; } if (p.x < -0.05) p.x += 1.1; }
-    } else if (st.weather === 'snow') {
-      for (const p of snow) { p.y += p.v * dt; p.x += Math.sin(wtime + p.p) * dt * 0.03; if (p.y > 1) { p.y = -0.05; p.x = Math.random(); } }
+    const w = st.weather;
+    cloudDrift += dt * (w === 'sunny' ? 6 : w === 'cloudy' ? 9 : 12);
+    rainK += ((w === 'rain' ? 1 : 0) - rainK) * Math.min(1, dt * 0.8);
+    snowK += ((w === 'snow' ? 1 : 0) - snowK) * Math.min(1, dt * 0.8);
+    camView();
+    if (rainK > 0.01) {
+      const n = rainCount();
+      if (!rainInit) { for (let i = 0; i < RMAX; i++) spawnDrop(i, true); rainInit = true; }
+      for (let i = 0; i < n; i++) {
+        rH[i] -= rV[i] * dt;
+        if (rH[i] <= 0) {
+          if ((rL[i] || rnd() < 0.5) && rnd() < rainK) {
+            const k = spHead; spHead = (spHead + 1) % SPMAX;
+            spX[k] = rX[i]; spY[k] = rY[i]; spA[k] = 0; spS[k] = 0.7 + rnd() * 0.6;
+          }
+          spawnDrop(i, false);
+        } else if (rX[i] < CV.x - 60 || rX[i] > CV.x + CV.w + 60 || rY[i] < CV.y - 20 || rY[i] > CV.y + CV.h + 60) spawnDrop(i, true);
+      }
+    } else rainInit = false;
+    for (let i = 0; i < SPMAX; i++) if (spA[i] < 1) spA[i] += dt / 0.38;
+    if (snowK > 0.01) {
+      const n = snowCount();
+      if (!snowInit) { for (let i = 0; i < SMAX; i++) spawnFlake(i, true); snowInit = true; }
+      for (let i = 0; i < n; i++) {
+        sY[i] += sV[i] * dt;
+        sX[i] += (6 + Math.sin(wtime * (0.6 + sR[i] * 0.5) + sP[i]) * (8 + sR[i] * 10)) * dt;
+        if (sY[i] > CV.y + CV.h + 12) spawnFlake(i, false);
+        else if (sX[i] > CV.x + CV.w + 34) sX[i] -= CV.w + 64;
+        else if (sX[i] < CV.x - 34) sX[i] += CV.w + 64;
+        else if (sY[i] < CV.y - 60) spawnFlake(i, true);
+      }
+    } else snowInit = false;
+  }
+
+  function drawClouds(ctx) {
+    const w = st.weather;
+    const nC = w === 'sunny' ? 3 : w === 'cloudy' ? 7 : w === 'rain' ? 6 : 5;
+    const base = w === 'sunny' ? 0.05 : w === 'cloudy' ? 0.075 : w === 'rain' ? 0.06 : 0.05;
+    const alpha = base * (1 - nightNow() * 0.85);
+    if (alpha < 0.004) return;
+    if (!cloudSpr) bakeClouds();
+    const z = CV.z;
+    const a0 = ctx.globalAlpha;
+    for (let i = 0; i < nC; i++) {
+      const c = CLOUDS[i];
+      const cw = c[2], ch = cw * 0.62;
+      let wx = c[0] + cloudDrift + Math.sin(wtime * 0.02 + i) * 30, wy = c[1] + cloudDrift * 0.35;
+      // place the copy of this cloud that is nearest to the view (torus)
+      wx = CV.x - cw + ((((wx - (CV.x - cw)) % CPX) + CPX) % CPX);
+      wy = CV.y - ch + ((((wy - (CV.y - ch)) % CPY) + CPY) % CPY);
+      if (wx > CV.x + CV.w || wy > CV.y + CV.h) continue;
+      ctx.globalAlpha = a0 * Math.min(1, alpha / 0.55);
+      ctx.drawImage(cloudSpr[c[3]], (wx - CV.x) * z, (wy - CV.y) * z, cw * z, ch * z);
     }
+    ctx.globalAlpha = a0;
+  }
+
+  function drawRain(ctx) {
+    const z = CV.z, n = rainCount(), k = rainK;
+    ctx.lineCap = 'round';
+    for (let layer = 0; layer < 2; layer++) {
+      const len = layer ? 17 : 10;
+      ctx.strokeStyle = layer ? 'rgba(232,242,255,0.62)' : 'rgba(210,226,248,0.4)';
+      ctx.lineWidth = layer ? 1.3 : 1;
+      ctx.globalAlpha = k;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        if (rL[i] !== layer) continue;
+        const H = rH[i];
+        const x = (rX[i] - H * RAIN_SLANT - CV.x) * z, y = (rY[i] - H - CV.y) * z;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - len * RAIN_SLANT * z, y - len * z);
+      }
+      ctx.stroke();
+    }
+    // splashes: a flat ring and two droplets
+    ctx.strokeStyle = 'rgb(230,240,255)'; ctx.fillStyle = 'rgb(230,240,255)'; ctx.lineWidth = 1;
+    for (let i = 0; i < SPMAX; i++) {
+      const a = spA[i];
+      if (a >= 1) continue;
+      const x = (spX[i] - CV.x) * z, y = (spY[i] - CV.y) * z, s = spS[i] * z;
+      const rr = (1.2 + a * 4.5) * s;
+      ctx.globalAlpha = (1 - a) * 0.55 * k;
+      ctx.beginPath(); ctx.ellipse(x, y, rr, rr * 0.4, 0, 0, TAU); ctx.stroke();
+      if (a < 0.55) {
+        const q = a / 0.55, hgt = Math.sin(q * Math.PI) * 3.2 * s, sp = q * 4 * s;
+        ctx.globalAlpha = (1 - q) * 0.7 * k;
+        ctx.fillRect(x - sp - 0.6, y - hgt - 0.6, 1.3, 1.3);
+        ctx.fillRect(x + sp * 0.9 - 0.6, y - hgt * 1.25 - 0.6, 1.3, 1.3);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawSnow(ctx) {
+    const z = CV.z, n = snowCount(), k = snowK;
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.fillStyle = pass ? 'rgba(255,255,255,0.92)' : 'rgba(240,246,255,0.2)';
+      ctx.globalAlpha = k;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x = (sX[i] - CV.x) * z, y = (sY[i] - CV.y) * z;
+        const r = (0.9 + sR[i] * 1.9) * (pass ? 1 : 2.3);
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, TAU);
+      }
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // fallback only when the fx kit is missing: a gentle tint
+  const KEYS = [
+    [0, 30, 40, 110, 0.42], [300, 30, 40, 110, 0.38], [360, 255, 180, 130, 0.14], [450, 255, 220, 170, 0.06],
+    [540, 255, 255, 255, 0], [1020, 255, 255, 255, 0], [1080, 255, 160, 90, 0.12], [1170, 110, 80, 150, 0.26],
+    [1260, 30, 40, 110, 0.38], [1440, 30, 40, 110, 0.42],
+  ];
+  function fallbackTint(ctx, w, h, outdoor) {
+    const m = T().minutes;
+    let i = 1;
+    while (i < KEYS.length - 1 && KEYS[i][0] < m) i++;
+    const a = KEYS[i - 1], b = KEYS[i], k = (m - a[0]) / (b[0] - a[0]);
+    const r = a[1] + (b[1] - a[1]) * k, g = a[2] + (b[2] - a[2]) * k, bl = a[3] + (b[3] - a[3]) * k;
+    let al = a[4] + (b[4] - a[4]) * k;
+    if (!outdoor) al = Math.min(0.12, al * 0.3);
+    if (al < 0.004) return;
+    ctx.fillStyle = `rgba(${r | 0},${g | 0},${bl | 0},${al.toFixed(3)})`;
+    ctx.fillRect(0, 0, w, h);
   }
 
   function drawOverlay(ctx, w, h) {
     const outdoor = isOutdoor();
-    computeTint(T().minutes);
-    let a = tint[3], r = tint[0], g = tint[1], b = tint[2];
-    const wthr = st.weather;
+    camView();
     if (outdoor) {
-      if (wthr === 'rain') { a = a + (1 - a) * 0.18; r *= 0.75; g *= 0.8; b = b * 0.85 + 20; }
-      else if (wthr === 'cloudy') { a = a + (1 - a) * 0.07; }
-      else if (wthr === 'snow') { a = a + (1 - a) * 0.08; b = Math.min(255, b + 15); }
-    } else {
-      a *= 0.28;
-      if (a > 0.14) a = 0.14;
-      r = r * 0.6 + 255 * 0.4 * (a > 0.02 ? 1 : 0); g = g * 0.7 + 200 * 0.3; b = b * 0.8 + 120 * 0.2;
+      drawClouds(ctx);
+      if (rainK > 0.01) drawRain(ctx);
+      if (snowK > 0.01) drawSnow(ctx);
     }
-
-    if (a > 0.004) {
-      const dark = outdoor && a > 0.25;
-      const col = `rgba(${r | 0},${g | 0},${b | 0},${a.toFixed(3)})`;
-      if (dark) {
-        if (!off) { off = document.createElement('canvas'); offCtx = off.getContext('2d'); }
-        if (off.width !== w || off.height !== h) { off.width = w; off.height = h; }
-        offCtx.globalCompositeOperation = 'source-over';
-        offCtx.clearRect(0, 0, w, h);
-        offCtx.fillStyle = col;
-        offCtx.fillRect(0, 0, w, h);
-        // soft vignette
-        const vg = offCtx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
-        vg.addColorStop(0, 'rgba(5,8,30,0)');
-        vg.addColorStop(1, 'rgba(5,8,30,0.35)');
-        offCtx.fillStyle = vg;
-        offCtx.fillRect(0, 0, w, h);
-        // light circle around the player
-        const p = game.player, cam = game.camera, view = game.view;
-        if (p && cam && view && view.w) {
-          const z = w / view.w;
-          const px = (p.x - cam.x) * z, py = (p.y - 18 - cam.y) * z;
-          const rad = 150 * z;
-          const lg = offCtx.createRadialGradient(px, py, rad * 0.15, px, py, rad);
-          const k = Math.min(1, (a - 0.25) / 0.2 + 0.4);
-          lg.addColorStop(0, `rgba(0,0,0,${(0.85 * k).toFixed(2)})`);
-          lg.addColorStop(1, 'rgba(0,0,0,0)');
-          offCtx.globalCompositeOperation = 'destination-out';
-          offCtx.fillStyle = lg;
-          offCtx.fillRect(px - rad, py - rad, rad * 2, rad * 2);
-        }
-        ctx.drawImage(off, 0, 0);
-      } else {
-        ctx.fillStyle = col;
-        ctx.fillRect(0, 0, w, h);
-      }
-    }
-
-    if (outdoor) drawWeather(ctx, w, h);
-
+    const fx = game.kit?.fx;
+    if (fx?.grade) fx.grade(ctx, w, h, { phase: phase(), weather: st.weather, indoor: !outdoor, minutes: T().minutes });
+    else fallbackTint(ctx, w, h, outdoor);
     if (fade > 0.001) {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
       ctx.fillStyle = `rgba(6,8,20,${fade.toFixed(3)})`;
       ctx.fillRect(0, 0, w, h);
-    }
-  }
-
-  function drawWeather(ctx, w, h) {
-    const wthr = st.weather;
-    // cloud shadows
-    const nC = wthr === 'sunny' ? 2 : 4;
-    ctx.fillStyle = wthr === 'sunny' ? 'rgba(20,40,70,0.05)' : 'rgba(20,30,50,0.09)';
-    for (let i = 0; i < nC; i++) {
-      const c = clouds[i];
-      ctx.beginPath();
-      ctx.ellipse(c.x * w, c.y * h, c.s * w * 0.5, c.s * h * 0.28, 0, 0, 6.2832);
-      ctx.fill();
-    }
-    if (wthr === 'rain') {
-      ctx.strokeStyle = 'rgba(190,215,255,0.55)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      for (const p of rain) {
-        const x = p.x * w, y = p.y * h;
-        ctx.moveTo(x, y);
-        ctx.lineTo(x - 3, y + 11);
-      }
-      ctx.stroke();
-    } else if (wthr === 'snow') {
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      for (const p of snow) {
-        ctx.beginPath();
-        ctx.arc(p.x * w, p.y * h, p.r, 0, 6.2832);
-        ctx.fill();
-      }
     }
   }
 
@@ -352,6 +451,7 @@ export default function install(game) {
       if (n > 0) advance(n);
       st.lastReal = Date.now();
       if (st.wday !== T().day) rollDay();
+      if (T().day <= 2 && st.weather !== 'sunny') setWeather('sunny');
       checkFestival(true);
       emitTick(true);
     },

@@ -98,6 +98,89 @@ const FAV = [
   ['petFeed', '🐾 照顾宠物', '宠物伙伴'], ['ore', '⛏️ 挖矿', '矿洞探险家'], ['quest', '📜 做委托', '热心居民'],
 ];
 
+// ---- weekly layer ----
+const WEEK_LEN = 7;
+const WEEK_TIERS = [[60, 300, 40, ''], [140, 600, 80, ''], [240, 1000, 130, ''], [360, 1800, 220, 'keep_week_star']];
+const WEEK_THEMES = [
+  { id: 'fish', icon: '🎣', name: '潮声垂钓周', keys: ['fish', 'serve'], tip: '钓鱼、上菜积分翻倍' },
+  { id: 'harvest', icon: '🌾', name: '金穗丰收周', keys: ['harvest', 'animal', 'plant'], tip: '播种、收获、牧场积分翻倍' },
+  { id: 'wood', icon: '🍄', name: '林间寻宝周', keys: ['forage', 'bug', 'ore'], tip: '采集、捕虫、挖矿积分翻倍' },
+  { id: 'cook', icon: '🍳', name: '灶台飘香周', keys: ['cook', 'serve'], tip: '烹饪、上菜积分翻倍' },
+  { id: 'friend', icon: '🎈', name: '邻里欢聚周', keys: ['talk', 'gift', 'minigame'], tip: '聊天、送礼、小游戏积分翻倍' },
+  { id: 'home', icon: '🏡', name: '巧手家园周', keys: ['furniture', 'look', 'petFeed', 'petPlay'], tip: '布置、造型、陪宠物积分翻倍' },
+];
+// counter key -> weekly points per unit (standard events feed these through inc)
+const WEEK_PTS = {
+  plant: 1, harvest: 1, animal: 2, fish: 2, forage: 1, bug: 2, ore: 2, cook: 2, serve: 2, talk: 1, gift: 3,
+  minigame: 3, quest: 10, furniture: 2, look: 3, petFeed: 1, petPlay: 1,
+};
+
+// ---- 谷民手册: 30 long-term milestones, 6 chapters x 5 ----
+const HB_CHAPTERS = ['新居民篇', '田园山林篇', '山谷生活篇', '匠心篇', '名望篇', '传奇篇'];
+// id, icon, name, counter key, target, coins, xp, keepsake
+const HB = [
+  ['visit', '🧭', '初来乍到', 'visits', 3, 60, 10],
+  ['seed', '🌱', '第一把种子', 'plant', 3, 60, 10],
+  ['reap', '🌾', '第一份收成', 'harvest', 5, 80, 12],
+  ['neigh', '👋', '认识邻居', 'npcs', 3, 80, 12],
+  ['rod', '🎣', '垂钓初体验', 'fish', 3, 100, 15],
+  ['wood', '🍄', '林间小径', 'forage', 8, 120, 18],
+  ['moth', '🦋', '追逐蝴蝶', 'bug', 5, 120, 18],
+  ['spoon', '🍳', '第一道料理', 'cook', 5, 140, 20],
+  ['play', '🎮', '游乐场开张', 'minigame', 4, 140, 20],
+  ['nest', '🪑', '布置小窝', 'furniture', 4, 160, 24],
+  ['pet', '🐾', '毛茸茸的朋友', 'petFeed', 6, 160, 24],
+  ['mine', '⛏️', '叮当声声', 'ore', 8, 180, 28],
+  ['sign3', '🎁', '三日之约', 'signins', 3, 200, 30],
+  ['lv5', '⭐', '小有名气', 'level', 5, 200, 30],
+  ['help', '📜', '乐于助人', 'quest', 4, 240, 36, 'keep_hb_feather'],
+  ['alb10', '📖', '图鉴起步', 'album', 10, 260, 40],
+  ['host', '🛎️', '小店迎客', 'serve', 15, 280, 42],
+  ['ranch', '🐔', '牧场晨光', 'animal', 15, 300, 45],
+  ['habit', '📋', '日常习惯', 'dailyDone', 15, 320, 48],
+  ['style', '👗', '爱美之心', 'look', 4, 320, 48],
+  ['friends', '🤝', '山谷好友', 'npcs', 8, 400, 60],
+  ['rich', '🌰', '松果满仓', 'coinsEarned', 5000, 450, 70],
+  ['full', '🧰', '满勤常客', 'bonus', 6, 480, 72],
+  ['lv12', '🌟', '声名远播', 'level', 12, 520, 80],
+  ['weeks', '🗓️', '周周有获', 'weekTiers', 8, 560, 85],
+  ['alb40', '📚', '博物之心', 'album', 40, 700, 100],
+  ['ach20', '🏆', '荣誉渐满', 'ach', 20, 800, 110],
+  ['days30', '📅', '山谷老住户', 'days', 30, 900, 120],
+  ['rich2', '💰', '松果大亨', 'coinsEarned', 40000, 1200, 150],
+  ['heart', '💖', '谷民之心', '@hb', 29, 2000, 300, 'keep_hb_crest'],
+];
+const HB_DESC = { weekTiers: '累计领取 {n} 档每周奖励', '@hb': '完成手册里其余 {n} 项目标' };
+
+// ---- titles: id, name, achievement id, tier (or handbook count) ----
+const TITLES = [
+  ['t_farm1', '田园新手', 'harvest', 1], ['t_farm3', '金穗农夫', 'harvest', 3], ['t_fish2', '潮声钓客', 'fish', 2],
+  ['t_fish3', '万鱼之友', 'fish', 3], ['t_bug2', '追光者', 'bug', 2], ['t_forage2', '林间拾遗者', 'forage', 2],
+  ['t_ore2', '山腹探宝人', 'ore', 2], ['t_cook2', '灶台能手', 'cook', 2], ['t_serve3', '笑脸店员', 'serve', 3],
+  ['t_friend', '邻里挚友', 'npcs', 3], ['t_quest2', '可靠的帮手', 'quest', 2], ['t_album3', '山谷博物家', 'album', 3],
+  ['t_rich3', '松果大户', 'coinsEarned', 3], ['t_days3', '老住户', 'days', 3], ['t_ach3', '荣誉满身', 'ach', 3],
+  ['t_sign3', '风雨无阻', 'signins', 3], ['t_hb', '谷民楷模', '@hb', 30],
+];
+
+// ---- exclusive keepsakes (cat misc) ----
+const KEEP = [
+  ['keep_wind_ear', '🌾', '麦穗风铃', '用金色麦穗串成的小风铃，微风一吹就叮铃作响。', '风铃轻轻响了一声，像是田野在对你说“收成真好”。'],
+  ['keep_tide_whistle', '🐚', '潮声贝哨', '一只会唱歌的小贝壳，里面藏着湖面的回声。', '你对着贝哨吹了口气，耳边响起了远处湖水拍岸的声音。'],
+  ['keep_amber_moth', '🦋', '琥珀蝶标本', '封存在琥珀里的小蝴蝶，翅膀上还闪着微光。', '你把琥珀举向阳光，蝴蝶的翅膀像是又扇动了一下。'],
+  ['keep_copper_ladle', '🥄', '老铜汤勺', '用得发亮的小铜勺，据说能让汤多一分香。', '你拿起铜勺比划了两下，肚子“咕噜”叫了起来。'],
+  ['keep_bookmark', '🔖', '羽毛书签', '图鉴专用的羽毛书签，夹在哪一页都好看。', '你把书签夹进图鉴，翻到的下一页，似乎又有新发现。'],
+  ['keep_valley_badge', '🏅', '山谷纪念章', '送给老住户的纪念章，背面刻着一朵小花。', '你把纪念章别在胸前，路过的邻居都向你点头微笑。'],
+  ['keep_helper_pin', '📌', '热心别针', '“有事尽管找我”的小别针，邻居们都认得它。', '你别上别针，立刻觉得自己像个靠谱的大啾啾了。'],
+  ['keep_host_bell', '🔔', '迎客小铃', '小店门口那种清脆的小铃铛。', '叮铃——仿佛有客人推门而入：“老板，来份招牌！”'],
+  ['keep_week_star', '🌟', '周冠星徽', '把一周目标全部收下的人，才会得到的星形徽章。', '星徽在手心里暖暖的，好像在说：这一周，你做得很棒。'],
+  ['keep_hb_feather', '🪶', '手册羽笔', '谷民手册的专用羽笔，写下的每一笔都会发光。', '你用羽笔在空中写了个“啾”，字迹闪了一下才消失。'],
+  ['keep_hb_crest', '🛡️', '谷民之心纹章', '完成整本谷民手册的人才能拥有的纹章。', '纹章亮起柔和的光，整座山谷仿佛都在轻声为你鼓掌。'],
+];
+const ACH_KEEP = {
+  harvest: 'keep_wind_ear', fish: 'keep_tide_whistle', bug: 'keep_amber_moth', cook: 'keep_copper_ladle',
+  album: 'keep_bookmark', days: 'keep_valley_badge', quest: 'keep_helper_pin', serve: 'keep_host_bell',
+};
+
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = n => (n >= 10000 ? (n / 10000).toFixed(n % 10000 ? 1 : 0) + '万' : String(n));
 
@@ -107,10 +190,42 @@ export default function install(game) {
   let curBody = null, tab = 'sign', albCat = 'crop', lastBadge = -1;
   let autoDay = -1, autoWait = 2.5, chkT = 0;
   const catCount = {};
+  for (const k of KEEP) {
+    game.items?.define?.({
+      id: k[0], name: k[2], icon: k[1], desc: k[3], cat: 'misc', buy: null, sell: null, shop: null,
+      use(g) { (g || game).ui?.dialog?.({ speaker: k[2], portrait: k[1], text: k[4] }); return false; },
+    });
+  }
+  game.tasks = {
+    title: () => S?.title || '',
+    stats: () => S ? {
+      title: S.title || '', days: val('days'), level: game.state?.level || 1, streak: S.signin.streak,
+      rest: S.signin.rest, weekPoints: S.week.pts, weekTheme: theme().name, handbook: Object.keys(S.hb.claimed).length,
+      achievements: val('ach'), album: val('album'),
+    } : {},
+  };
 
   const today = () => game.state?.time?.day ?? 1;
   const cnt = k => S.counters[k] || 0;
-  const inc = (k, n = 1) => { S.counters[k] = (S.counters[k] || 0) + n; };
+  const inc = (k, n = 1) => {
+    S.counters[k] = (S.counters[k] || 0) + n;
+    if (WEEK_PTS[k] && S.week) addPts(WEEK_PTS[k] * n, k);
+  };
+  const weekIdx = () => Math.floor((today() - 1) / WEEK_LEN);
+  const theme = () => WEEK_THEMES[(S.week?.theme ?? 0) % WEEK_THEMES.length];
+  function addPts(p, key) {
+    if (!S.week || !p) return;
+    S.week.pts += theme().keys.includes(key) ? p * 2 : p;
+  }
+  const keepDef = id => KEEP.find(k => k[0] === id);
+  function giveKeep(id) {
+    if (!id || S.keeps[id]) return false;
+    S.keeps[id] = 1;
+    game.inv?.add?.(id, 1);
+    const d = keepDef(id);
+    toast(`获得专属纪念品：${d ? d[2] : id}`, d ? d[1] : '🎁');
+    return true;
+  }
 
   function allItems() {
     const a = game.items?.all?.();
@@ -124,6 +239,7 @@ export default function install(game) {
     if (k === 'level') return game.state?.level || 1;
     if (k === 'album') return Object.keys(S.album).length;
     if (k === 'npcs') return Object.keys(S.npcs).length;
+    if (k === '@hb') return Object.keys(S.hb.claimed).filter(i => i !== 'heart').length;
     if (k === 'ach') return S.ach ? Object.values(S.ach).reduce((a, o) => a + (o.t || 0), 0) : 0;
     if (k.startsWith('alb_')) return catCount[k.slice(4)] || 0;
     return cnt(k);
@@ -177,7 +293,7 @@ export default function install(game) {
     const t = S.daily.list[i];
     if (!t || !t.done || t.claimed) return;
     t.claimed = true; inc('dailyDone');
-    give(t.c, t.x); sfx('coin');
+    give(t.c, t.x); sfx('coin'); addPts(10, tpl(t.tid)[3]);
     toast(`获得 ${t.c} 🌰 +${t.x} 经验`, '📋');
     game.save?.();
   }
@@ -185,21 +301,37 @@ export default function install(game) {
   function claimBonus() {
     if (!bonusReady()) return;
     S.daily.bonusClaimed = true; inc('bonus');
-    give(400, 80); sfx('levelup');
+    give(400, 80); sfx('levelup'); addPts(20, '');
     toast('全勤宝箱开启！获得 400 🌰 +80 经验', '🧰');
     game.save?.();
   }
 
   // ---------- sign-in ----------
   function signAvailable() { return S.signin.last !== today(); }
-  function nextStreak() { return (S.signin.last === today() - 1 ? S.signin.streak : (S.signin.last === today() ? S.signin.streak : 0)) + (S.signin.last === today() ? 0 : 1); }
+  // what happens if the player signs in now
+  function signPlan() {
+    const g = S.signin, t = today();
+    if (g.last === t) return { st: g.streak, mode: 'done', gap: 0 };
+    if (!g.last || !g.streak) return { st: 1, mode: 'new', gap: 0 };
+    const gap = t - g.last - 1;
+    if (gap <= 0) return { st: g.streak + 1, mode: 'cont', gap };
+    if (gap === 1 && g.rest > 0) return { st: g.streak + 1, mode: 'rest', gap };
+    if (g.streak % 7 === 6 && gap <= 2) return { st: g.streak + 1, mode: 'late', gap };   // late claim of day 7
+    return { st: 1, mode: 'reset', gap };
+  }
+  const nextStreak = () => signPlan().st;
   function claimSign() {
     if (!signAvailable()) return;
-    const st = nextStreak();
+    const pl = signPlan(), st = pl.st;
     const r = SIGNIN[(st - 1) % 7];
+    if (pl.mode === 'rest') { S.signin.rest--; toast('休息券帮你抵掉了一天，连签继续！', '🛌'); }
     S.signin.streak = st; S.signin.last = today(); inc('signins');
+    S.signin.best = Math.max(S.signin.best || 0, st);
     give(r.c, r.x); sfx('coin');
-    toast(`签到成功！第 ${st} 天，获得 ${r.c} 🌰 +${r.x} 经验`, '🎁');
+    toast(pl.mode === 'late' ? `补领成功！第 ${st} 天大礼，获得 ${r.c} 🌰 +${r.x} 经验`
+      : pl.mode === 'reset' ? `欢迎回来！新的一轮开始啦，获得 ${r.c} 🌰 +${r.x} 经验`
+      : `签到成功！第 ${st} 天，获得 ${r.c} 🌰 +${r.x} 经验`, '🎁');
+    if (cnt('signins') % 7 === 0 && S.signin.rest < 2) { S.signin.rest++; toast('累计签到满 7 天，获得 1 张休息券', '🛌'); }
     game.save?.();
   }
 
@@ -220,7 +352,7 @@ export default function install(game) {
     const rec = S.ach[id]; if (!rec) return;
     let c = 0, x = 0;
     while (rec.c < rec.t) { c += TIER_COINS[rec.c]; x += TIER_XP[rec.c]; rec.c++; }
-    if (c) { give(c, x); sfx('coin'); toast(`成就奖励 ${c} 🌰 +${x} 经验`, '🏆'); game.save?.(); }
+    if (c) { give(c, x); sfx('coin'); toast(`成就奖励 ${c} 🌰 +${x} 经验`, '🏆'); if (rec.c >= 3) giveKeep(ACH_KEEP[id]); game.save?.(); }
   }
   const achClaimable = () => ACH.reduce((n, a) => { const r = S.ach[a[0]]; return n + (r && r.c < r.t ? 1 : 0); }, 0);
 
@@ -253,18 +385,88 @@ export default function install(game) {
     if (c) { S.albumClaimed[cat] = k; give(c, Math.round(c / 5)); sfx('coin'); toast(`图鉴里程碑奖励 ${c} 🌰`, '📖'); game.save?.(); }
   }
 
+  // ---------- weekly track ----------
+  function newWeek() {
+    const idx = weekIdx();
+    S.week = { idx, theme: idx % WEEK_THEMES.length, pts: 0, claimed: [false, false, false, false], seen: 0 };
+  }
+  function claimWeekTier(i, auto) {
+    const w = S.week, t = WEEK_TIERS[i];
+    if (!t || w.claimed[i] || w.pts < t[0]) return 0;
+    w.claimed[i] = true; inc('weekTiers');
+    give(t[1], t[2]);
+    if (t[3]) giveKeep(t[3]);
+    if (!auto) { sfx('coin'); toast(`每周奖励 ${t[1]} 🌰 +${t[2]} 经验`, '🗓️'); game.save?.(); }
+    return t[1];
+  }
+  function rollWeek() {
+    if (S.week && S.week.idx === weekIdx()) return;
+    if (S.week) {   // pay out whatever was reached but not claimed, then show a summary card
+      let auto = 0;
+      WEEK_TIERS.forEach((t, i) => { auto += claimWeekTier(i, true); });
+      const th = WEEK_THEMES[S.week.theme % WEEK_THEMES.length];
+      S.weekSummary = { idx: S.week.idx, theme: th.name, icon: th.icon, pts: S.week.pts,
+        tiers: S.week.claimed.filter(Boolean).length, auto };
+      toast(`上周总结：${S.week.pts} 积分，达成 ${S.weekSummary.tiers}/4 档${auto ? '，未领奖励已自动发放' : ''}`, '🗓️');
+    }
+    newWeek();
+  }
+  function weekClaimable() { return WEEK_TIERS.reduce((n, t, i) => n + (!S.week.claimed[i] && S.week.pts >= t[0] ? 1 : 0), 0); }
+  function checkWeek() {
+    WEEK_TIERS.forEach((t, i) => {
+      if (S.week.seen <= i && S.week.pts >= t[0]) { S.week.seen = i + 1; toast(`每周目标第 ${i + 1} 档达成！`, '🗓️'); sfx('success'); }
+    });
+  }
+
+  // ---------- 谷民手册 ----------
+  const hbDone = m => val(m[3]) >= m[4];
+  function hbDesc(m) {
+    const a = ACH.find(x => x[3] === m[3]);
+    return (HB_DESC[m[3]] || (a ? a[4] : '达成目标 {n}')).replace('{n}', fmt(m[4]));
+  }
+  function checkHb() {
+    for (const m of HB) if (!S.hb.seen[m[0]] && hbDone(m)) {
+      S.hb.seen[m[0]] = 1; toast(`谷民手册：「${m[2]}」达成，快去领取奖励`, m[1]); sfx('success');
+    }
+  }
+  function claimHb(id) {
+    const m = HB.find(x => x[0] === id);
+    if (!m || S.hb.claimed[id] || !hbDone(m)) return;
+    S.hb.claimed[id] = 1; S.hb.seen[id] = 1;
+    give(m[5], m[6]); sfx('coin');
+    toast(`手册奖励 ${m[5]} 🌰 +${m[6]} 经验`, m[1]);
+    if (m[7]) giveKeep(m[7]);
+    game.save?.();
+  }
+  const hbClaimable = () => HB.reduce((n, m) => n + (!S.hb.claimed[m[0]] && hbDone(m) ? 1 : 0), 0);
+
+  // ---------- titles ----------
+  function titleUnlocked(t) {
+    if (t[2] === '@hb') return Object.keys(S.hb.claimed).length >= t[3];
+    return (S.ach[t[2]]?.t || 0) >= t[3];
+  }
+  function equipTitle(id) {
+    const t = TITLES.find(x => x[0] === id);
+    if (!t || !titleUnlocked(t) || S.titleId === id) { S.titleId = ''; S.title = ''; }
+    else { S.titleId = id; S.title = t[1]; }
+    game.emit?.('title:change', { title: S.title });
+    game.save?.();
+  }
+
   // ---------- badges ----------
   function claimCount() {
     let n = signAvailable() ? 1 : 0;
     n += S.daily.list.filter(t => t.done && !t.claimed).length;
     if (bonusReady()) n++;
-    n += achClaimable();
+    n += achClaimable() + weekClaimable() + hbClaimable();
     for (const c of CATS) n += albClaimable(c[0]) ? 1 : 0;
     return n;
   }
   function tabDot(k) {
     if (k === 'sign') return signAvailable();
     if (k === 'daily') return S.daily.list.some(t => t.done && !t.claimed) || bonusReady();
+    if (k === 'week') return weekClaimable() > 0 || (S.weekSummary && !S.weekSummary.seen);
+    if (k === 'hb') return hbClaimable() > 0;
     if (k === 'ach') return achClaimable() > 0;
     if (k === 'album') return CATS.some(c => albClaimable(c[0]) > 0);
     return false;
@@ -287,17 +489,63 @@ export default function install(game) {
   function bar(p, max) { return `<div class="cv-bar"><i style="width:${Math.round(100 * Math.min(1, p / Math.max(1, max)))}%"></i></div>`; }
 
   function viewSign() {
-    const avail = signAvailable();
-    const st = nextStreak();
-    const cur = avail ? st : S.signin.streak;
+    const pl = signPlan(), avail = signAvailable();
+    const cur = avail ? pl.st : S.signin.streak;
     const idx = ((cur - 1) % 7 + 7) % 7;
-    let h = `<p class="cv-muted">连续签到能拿到更丰厚的奖励，第 7 天有大礼。中断一天将重新开始。当前连续 <b>${S.signin.streak}</b> 天。</p><div class="tk-track">`;
+    const note = { rest: '你错过了一天，休息券会自动帮你抵掉，连签不会断。',
+      late: '第 7 天的大礼还在等你，现在补领也来得及。',
+      reset: `已经 ${pl.gap} 天没见啦，欢迎回来！今天从第 1 天重新攒起，慢慢来就好。`,
+      new: '每天来领一份小礼物吧。', cont: '今天的礼物已经备好。', done: '今天的份已经收下，明天见。' }[pl.mode];
+    let h = `<p class="cv-muted">${note} 当前连续 <b>${S.signin.streak}</b> 天（最长 ${S.signin.best || S.signin.streak} 天）。</p>
+      <div class="tk-rest">🛌 休息券 ${'🎫'.repeat(S.signin.rest)}${'▫️'.repeat(2 - S.signin.rest)} <small class="cv-muted">累计签到每满 7 天获得 1 张，最多存 2 张，漏签一天时自动使用</small></div><div class="tk-track">`;
     SIGNIN.forEach((r, i) => {
       const got = avail ? i < idx : i <= idx && S.signin.streak > 0;
       const now = avail && i === idx;
       h += `<div class="tk-day${got ? ' got' : ''}${now ? ' now' : ''}${i === 6 ? ' big' : ''}"><small>第${i + 1}天</small><div class="tk-ic">${i === 6 ? '🧰' : '🌰'}</div><b>${r.c}</b><small>+${r.x} 经验</small>${got ? '<span class="tk-ck">✔</span>' : ''}</div>`;
     });
-    h += `</div><div style="text-align:center;margin-top:12px"><button class="cv-btn primary" data-act="sign" ${avail ? '' : 'disabled'}>${avail ? '今日签到' : '今日已签到 ✔'}</button></div>`;
+    const label = avail ? (pl.mode === 'late' ? '补领第 7 天大礼' : '今日签到') : '今日已签到 ✔';
+    h += `</div><div style="text-align:center;margin-top:12px"><button class="cv-btn primary" data-act="sign" ${avail ? '' : 'disabled'}>${label}</button></div>`;
+    return h;
+  }
+
+  function viewWeek() {
+    const w = S.week, th = theme();
+    const left = WEEK_LEN - ((today() - 1) % WEEK_LEN);
+    const max = WEEK_TIERS[3][0];
+    let h = '';
+    const sm = S.weekSummary;
+    if (sm && !sm.seen) {
+      h += `<div class="cv-card tk-sum"><b>🗓️ 上周总结 · ${sm.icon} ${esc(sm.theme)}</b><div>共获得 <b>${sm.pts}</b> 积分，达成 <b>${sm.tiers}/4</b> 档奖励${sm.auto ? `（未领取的奖励已自动发放 ${sm.auto} 🌰）` : ''}。</div>
+        <button class="cv-btn" data-act="sum">收下 · 新的一周开始啦</button></div>`;
+    }
+    h += `<div class="cv-card tk-theme"><div class="tk-ic">${th.icon}</div><div><b>本周主题：${esc(th.name)}</b><br><small class="cv-muted">${esc(th.tip)} · 本周还剩 ${left} 天</small></div></div>`;
+    h += `<p class="cv-muted">本周积分 <b>${w.pts}</b> / ${max}。每日任务 +10，全勤宝箱 +20，委托 +10，日常活动也会累积积分，下周一到自动重置。</p><div class="tk-wk">`;
+    WEEK_TIERS.forEach((t, i) => {
+      const ok = w.pts >= t[0], got = w.claimed[i];
+      h += `<div class="cv-card tk-tier${got ? ' got' : ok ? ' rdy' : ''}"><small>第 ${i + 1} 档 · ${t[0]} 分</small><div class="tk-ic">${got ? '✅' : i === 3 ? '🌟' : '🎁'}</div><b>${t[1]} 🌰</b><small>+${t[2]} 经验${t[3] ? ' + 纪念品' : ''}</small>
+        <button class="cv-btn ${ok && !got ? 'primary' : ''}" data-act="wk" data-i="${i}" ${ok && !got ? '' : 'disabled'}>${got ? '已领取' : ok ? '领取' : '未达成'}</button></div>`;
+    });
+    h += `</div>${bar(w.pts, max)}`;
+    return h;
+  }
+
+  function viewHb() {
+    const done = HB.filter(m => S.hb.claimed[m[0]]).length;
+    const next = HB.find(m => !S.hb.claimed[m[0]]);
+    let h = `<p class="cv-muted">谷民手册记录着你在山谷里的成长，共 30 项目标。已完成 <b>${done}</b> / 30。</p>${bar(done, 30)}`;
+    if (next) {
+      const v = Math.min(val(next[3]), next[4]);
+      h += `<div class="cv-card tk-next"><div class="tk-ic">${next[1]}</div><div class="tk-mid"><small class="cv-muted">下一个目标</small><b>${esc(next[2])}</b><small>${esc(hbDesc(next))}</small>${bar(v, next[4])}<small class="cv-muted">${fmt(v)}/${fmt(next[4])} · 奖励 ${next[5]} 🌰${next[7] ? ' + 纪念品' : ''}</small></div></div>`;
+    }
+    HB_CHAPTERS.forEach((ch, c) => {
+      h += `<div class="tk-ch">${ch} <small class="cv-muted">${HB.slice(c * 5, c * 5 + 5).filter(m => S.hb.claimed[m[0]]).length}/5</small></div>`;
+      HB.slice(c * 5, c * 5 + 5).forEach(m => {
+        const cl = S.hb.claimed[m[0]], ok = hbDone(m), v = Math.min(val(m[3]), m[4]);
+        h += `<div class="tk-node${cl ? ' got' : ok ? ' rdy' : m === next ? ' cur' : ''}"><span class="tk-dot">${cl ? '✔' : ok ? '!' : '○'}</span><div class="tk-ic">${m[1]}</div>
+          <div class="tk-mid"><b>${esc(m[2])}</b><small class="cv-muted">${esc(hbDesc(m))}${cl ? '' : ` · ${fmt(v)}/${fmt(m[4])}`}</small></div>
+          <button class="cv-btn ${ok && !cl ? 'primary' : ''}" data-act="hb" data-id="${m[0]}" ${ok && !cl ? '' : 'disabled'}>${cl ? '已领取' : ok ? '领取' : m[5] + '🌰'}</button></div>`;
+      });
+    });
     return h;
   }
 
@@ -323,7 +571,7 @@ export default function install(game) {
       const tgt = a[5][Math.min(rec.t, 2)];
       const claim = rec.c < rec.t;
       h += `<div class="cv-card tk-row${rec.t ? '' : ' dim'}"><div class="tk-ic">${a[1]}</div><div class="tk-mid"><b>${esc(a[2])} <span class="tk-tier">${rec.t ? TIER_ICON[rec.t - 1] : '🔒'}</span></b>
-        <small class="cv-muted">${esc(a[4].replace('{n}', fmt(tgt)))}</small>${bar(Math.min(v, tgt), tgt)}<small class="cv-muted">${fmt(Math.min(v, a[5][2]))}/${fmt(tgt)}${rec.t >= 3 ? ' · 已满级' : ''}</small></div>
+        <small class="cv-muted">${esc(a[4].replace('{n}', fmt(tgt)))}${ACH_KEEP[a[0]] ? ' · 满级赠送纪念品 ' + keepDef(ACH_KEEP[a[0]])[1] : ''}</small>${bar(Math.min(v, tgt), tgt)}<small class="cv-muted">${fmt(Math.min(v, a[5][2]))}/${fmt(tgt)}${rec.t >= 3 ? ' · 已满级' : ''}</small></div>
         <button class="cv-btn ${claim ? 'primary' : ''}" data-act="ach" data-id="${a[0]}" ${claim ? '' : 'disabled'}>${claim ? '领取' : rec.t ? '已领取' : '未达成'}</button></div>`;
     }
     return h;
@@ -360,12 +608,17 @@ export default function install(game) {
     const rows = [
       ['🏠 居住天数', val('days')], ['⭐ 等级', s.level || 1], ['🌰 当前松果', fmt(s.coins || 0)],
       ['💰 累计赚取', fmt(cnt('coinsEarned'))], ['📜 完成委托', cnt('quest')], ['📖 图鉴收录', val('album')],
-      ['🏆 成就等级', val('ach') + '/' + ACH.length * 3], ['🎁 连续签到', S.signin.streak + ' 天'],
+      ['🏆 成就等级', val('ach') + '/' + ACH.length * 3], ['🎁 连续签到', S.signin.streak + ' 天'], ['📘 谷民手册', Object.keys(S.hb.claimed).length + '/30'], ['🗓️ 本周积分', S.week.pts],
     ];
     let h = `<div class="tk-card"><div class="tk-av" style="background:${esc(look.body || '#ffd36b')}"><span style="background:${esc(look.tuft || '#ff8a65')}"></span>🐤</div>
-      <div><h3>${esc(p.name || '啾啾')}</h3><div class="cv-muted">${best ? esc(best[2]) : '初来乍到的新居民'}</div>
+      <div><h3>${esc(p.name || '啾啾')}${S.title ? ` <small class="tk-badge">${esc(S.title)}</small>` : ''}</h3><div class="cv-muted">${best ? esc(best[2]) : '初来乍到的新居民'}</div>
       <div>最爱活动：<b>${best ? best[1] : '还在探索中'}</b></div></div></div><div class="cv-grid tk-stats">`;
     for (const r of rows) h += `<div class="cv-card tk-stat"><small class="cv-muted">${r[0]}</small><b>${esc(r[1])}</b></div>`;
+    h += '</div><p class="cv-muted" style="margin-top:8px">称号（点击佩戴 / 卸下）</p><div class="tk-tags">';
+    for (const t of TITLES) {
+      const ok = titleUnlocked(t);
+      h += `<button class="tk-title${ok ? '' : ' lock'}${S.titleId === t[0] ? ' on' : ''}" data-act="title" data-id="${t[0]}" ${ok ? '' : 'disabled'}>${ok ? '' : '🔒 '}${esc(ok ? t[1] : '???')}</button>`;
+    }
     h += '</div><p class="cv-muted" style="margin-top:8px">活动次数</p><div class="tk-tags">';
     for (const f of FAV) if (cnt(f[0])) h += `<span>${f[1]} ×${fmt(cnt(f[0]))}</span>`;
     return h + '</div>';
@@ -373,9 +626,9 @@ export default function install(game) {
 
   function draw() {
     if (!curBody) return;
-    const T = [['sign', '🎁 签到'], ['daily', '📋 每日'], ['ach', '🏆 成就'], ['album', '📖 图鉴'], ['card', '🪪 名片']];
+    const T = [['sign', '🎁 签到'], ['daily', '📋 每日'], ['week', '🗓️ 每周'], ['hb', '📘 手册'], ['ach', '🏆 成就'], ['album', '📖 图鉴'], ['card', '🪪 名片']];
     let h = '<div class="cv-tabs">' + T.map(t => `<button class="cv-tab${t[0] === tab ? ' active' : ''}" data-act="tab" data-id="${t[0]}">${t[1]}${tabDot(t[0]) ? ' 🔴' : ''}</button>`).join('') + '</div>';
-    h += '<div class="tk-body">' + ({ sign: viewSign, daily: viewDaily, ach: viewAch, album: viewAlbum, card: viewCard }[tab] || viewSign)() + '</div>';
+    h += '<div class="tk-body">' + ({ sign: viewSign, daily: viewDaily, week: viewWeek, hb: viewHb, ach: viewAch, album: viewAlbum, card: viewCard }[tab] || viewSign)() + '</div>';
     const scroll = curBody.querySelector?.('.tk-body')?.scrollTop || 0;
     curBody.innerHTML = h;
     const nb = curBody.querySelector('.tk-body'); if (nb) nb.scrollTop = scroll;
@@ -390,6 +643,10 @@ export default function install(game) {
       else if (a === 'bonus') claimBonus();
       else if (a === 'ach') claimAch(id);
       else if (a === 'alb') claimAlb(albCat);
+      else if (a === 'wk') claimWeekTier(+el.dataset.i);
+      else if (a === 'hb') claimHb(id);
+      else if (a === 'sum') S.weekSummary.seen = true;
+      else if (a === 'title') equipTitle(id);
       refreshBadge();
       draw();
     };
@@ -421,7 +678,23 @@ export default function install(game) {
 .tk-stats{grid-template-columns:repeat(2,1fr);gap:6px;margin-top:10px}
 .tk-stat{display:flex;flex-direction:column;padding:8px}.tk-stat b{font-size:18px}
 .tk-tags{display:flex;flex-wrap:wrap;gap:6px}.tk-tags span{padding:3px 8px;border-radius:10px;background:rgba(0,0,0,.07);font-size:13px}
-@media(max-width:480px){.tk-track{grid-template-columns:repeat(4,1fr)}.tk-stats{grid-template-columns:1fr 1fr}}
+.tk-rest{margin:6px 0 10px;font-size:14px}
+.tk-sum{background:#fff3c8;display:flex;flex-direction:column;gap:6px;padding:10px;margin-bottom:8px}
+.tk-theme{display:flex;align-items:center;gap:10px;padding:8px;background:rgba(190,230,255,.55)}
+.tk-wk{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+.tk-tier{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;text-align:center}
+.tk-tier.rdy{border:2px solid #ff9d3a;background:#fff0c4}.tk-tier.got{opacity:.65}
+.tk-ch{margin:12px 0 4px;font-weight:bold;border-left:4px solid #ff9d3a;padding-left:8px}
+.tk-node{position:relative;display:flex;align-items:center;gap:8px;margin:3px 0 3px 8px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.5);border-left:3px dashed rgba(0,0,0,.18)}
+.tk-node.got{opacity:.6}.tk-node.rdy{background:#ffe9a8}.tk-node.cur{background:#dff3ff;border-left-color:#3a8ad0}
+.tk-dot{width:20px;text-align:center;font-weight:bold;color:#3a9a4a}.tk-node .cv-btn{white-space:nowrap}
+.tk-node .tk-ic{font-size:20px}
+.tk-next{display:flex;gap:10px;align-items:center;padding:8px;margin:8px 0;background:#e6f6ff;border:2px solid #3a8ad0}
+.tk-title{border:0;cursor:pointer;padding:3px 10px;border-radius:10px;background:#fff3c8;font-size:13px}
+.tk-title.on{background:#ffb347;font-weight:bold}.tk-title.lock{background:rgba(0,0,0,.07);cursor:default}
+.tk-badge{font-size:12px;padding:1px 8px;border-radius:9px;background:#ffb347;vertical-align:middle}
+.cv-tabs{flex-wrap:wrap}
+@media(max-width:480px){.tk-wk{grid-template-columns:repeat(2,1fr)}.tk-track{grid-template-columns:repeat(4,1fr)}.tk-stats{grid-template-columns:1fr 1fr}}
 `;
 
   game.registerSystem({
@@ -432,6 +705,12 @@ export default function install(game) {
         signin: { last: 0, streak: 0 }, daily: null, started: false,
       });
       if (!S.started) { S.started = true; S.counters.days = 1; }
+      S.signin.rest ??= 0; S.signin.best ??= S.signin.streak || 0;
+      S.hb ??= { claimed: {}, seen: {} }; S.hb.claimed ??= {}; S.hb.seen ??= {};
+      S.keeps ??= {}; S.title ??= ''; S.titleId ??= ''; S.weekSummary ??= null;
+      if (S.title && !TITLES.some(t => t[0] === S.titleId)) { S.title = ''; S.titleId = ''; }
+      if (S.week) S.week.claimed ??= [false, false, false, false];
+      rollWeek();
       if (!S.daily || S.daily.day !== today() || !Array.isArray(S.daily.list)) genDaily();
       // rebuild album counts, scan current inventory silently
       for (const id of Object.keys(S.album)) catCount[S.album[id]] = (catCount[S.album[id]] || 0) + 1;
@@ -442,7 +721,7 @@ export default function install(game) {
 
       const on = (e, f) => game.on(e, f);
       on('day:new', () => {
-        inc('days'); genDaily(); autoWait = 3;
+        inc('days'); genDaily(); rollWeek(); autoWait = 3;
         if (curBody) draw();
       });
       on('crop:plant', () => inc('plant'));
@@ -473,7 +752,8 @@ export default function install(game) {
       });
       on('item:add', d => { if (!d) return; inc('items', d.n || 1); recordItem(d.id, false); });
 
-      checkDaily(); checkAch(); refreshBadge();
+      for (const m of HB) if (hbDone(m)) S.hb.seen[m[0]] = 1;
+      checkDaily(); checkAch(); checkWeek(); refreshBadge();
     },
     update(dt) {
       if (!S) return;
@@ -481,9 +761,9 @@ export default function install(game) {
       if (chkT >= 0.7) {
         chkT = 0;
         const c1 = checkDaily();
-        checkAch();
+        checkAch(); checkHb(); checkWeek();
         refreshBadge();
-        if (curBody && (c1 || tab === 'daily' || tab === 'ach')) { /* live progress */ if (c1 || tab === 'daily') draw(); }
+        if (curBody && (c1 || ['daily', 'week', 'hb'].includes(tab))) draw();
       }
       // auto-open sign-in once per game day
       if (autoDay !== today() && signAvailable()) {

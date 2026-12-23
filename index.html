@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#7cc27a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="color-scheme" content="light">
 <meta name="format-detection" content="telephone=no">
 <title>啾啾谷</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='36' r='22' fill='%23ffd36e'/%3E%3Cpath d='M27 16 L33 2 L38 16 Z' fill='%23ff7f50'/%3E%3Ccircle cx='25' cy='32' r='3' fill='%233a2a22'/%3E%3Ccircle cx='39' cy='32' r='3' fill='%233a2a22'/%3E%3Cpath d='M28 39 L36 39 L32 45 Z' fill='%23f2a23a'/%3E%3C/svg%3E">
@@ -14,10 +16,14 @@
 <body>
 <canvas id="game" tabindex="0" aria-label="啾啾谷 游戏画面"></canvas>
 <div id="ui-root"></div>
+<div id="cv-safe" aria-hidden="true"></div>
 <div id="boot">
+  <div class="boot-hills" aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="boot-card">
     <div class="boot-bird" aria-hidden="true"><i></i></div>
+    <div class="boot-shadow" aria-hidden="true"></div>
     <div class="boot-title">啾啾谷</div>
+    <div class="boot-bar" aria-hidden="true"><i></i></div>
     <div class="boot-msg">正在加载…</div>
   </div>
 </div>
